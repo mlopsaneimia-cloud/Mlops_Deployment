@@ -43,6 +43,7 @@ urlpatterns = [
     path("UserHome/", usr.UserHome, name="UserHome"),
     path("training/", usr.training, name="training"),
     path("prediction/", usr.prediction, name="prediction"),
+    path("save_prediction/", usr.save_prediction, name="save_prediction"),
     path("prediction_history/", usr.prediction_history, name="prediction_history"),
     path("visual_analytics/", usr.visual_analytics, name="visual_analytics"),
     path("download_report/<int:history_id>/", usr.download_report, name="download_report"),

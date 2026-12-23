@@ -1,4 +1,4 @@
-"""Upload trained Anaemia Detection model artifacts to a Hugging Face Hub repository."""
+"""Upload the FastAPI inference app, model artifacts, and dataset to Hugging Face Spaces."""
 
 import argparse
 import os
@@ -9,38 +9,23 @@ from huggingface_hub import HfApi
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-ARTIFACTS = ("anemia_model.pkl", "anemia_scaler.pkl")
-
-MODEL_CARD = """---
-tags:
-- tabular-classification
-- scikit-learn
-- xgboost
-- anaemia-detection
-- explainable-ai
-library_name: scikit-learn
----
-
-# Anaemia Detection Hybrid Model (Random Forest + XGBoost)
-
-Trained artifacts for the **Anaemia Detection with Explainable AI** Django application:
-- `anemia_model.pkl`: Soft-voting ensemble (`RandomForestClassifier` + `XGBClassifier`)
-- `anemia_scaler.pkl`: `StandardScaler` fitted on features `Gender, Hemoglobin, MCH, MCHC, MCV`
-"""
+SPACE_FILES = (
+    (BASE_DIR / "hf_space" / "README.md", "README.md"),
+    (BASE_DIR / "hf_space" / "Dockerfile", "Dockerfile"),
+    (BASE_DIR / "hf_space" / "requirements.txt", "requirements.txt"),
+    (BASE_DIR / "hf_space" / "app.py", "app.py"),
+    (BASE_DIR / "media" / "anemia_model.pkl", "anemia_model.pkl"),
+    (BASE_DIR / "media" / "anemia_scaler.pkl", "anemia_scaler.pkl"),
+    (BASE_DIR / "media" / "anemia_balanced_100000.csv", "anemia_balanced_100000.csv"),
+)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Push model artifacts to Hugging Face Hub.")
+    parser = argparse.ArgumentParser(description="Push FastAPI Space and model artifacts to Hugging Face Hub.")
     parser.add_argument(
         "--repo-id",
         default=os.environ.get("HF_REPO_ID", "Anei123/MLOPS_BEST_MODEL_ANIEMIA"),
-        help="Target Hugging Face repository ID, e.g. Anei123/MLOPS_BEST_MODEL_ANIEMIA",
-    )
-    parser.add_argument(
-        "--repo-type",
-        choices=("model", "space"),
-        default=os.environ.get("HF_REPO_TYPE", "space"),
-        help="Hugging Face repository type: 'model' or 'space'.",
+        help="Target Hugging Face Space repository ID, e.g. Anei123/MLOPS_BEST_MODEL_ANIEMIA",
     )
     parser.add_argument(
         "--token",
@@ -50,7 +35,7 @@ def main():
     parser.add_argument(
         "--private",
         action="store_true",
-        help="Create the repository as private if it does not exist yet.",
+        help="Create the Space as private if it does not exist yet.",
     )
     args = parser.parse_args()
 
@@ -59,41 +44,35 @@ def main():
     if not args.token:
         raise SystemExit("Error: Provide --token <hf_write_token> or set HF_TOKEN.")
 
-    media_dir = BASE_DIR / "media"
-    for filename in ARTIFACTS:
-        artifact_path = media_dir / filename
-        if not artifact_path.exists():
-            raise SystemExit(f"Error: Missing {artifact_path}. Run training first.")
+    for local_path, _ in SPACE_FILES:
+        if not local_path.exists():
+            raise SystemExit(f"Error: Missing required file {local_path}")
 
     api = HfApi(token=args.token)
-    if args.repo_type == "model":
-        api.create_repo(repo_id=args.repo_id, repo_type="model", private=args.private, exist_ok=True)
-    elif not api.repo_exists(repo_id=args.repo_id, repo_type="space"):
-        api.create_repo(repo_id=args.repo_id, repo_type="space", space_sdk="static", private=args.private, exist_ok=True)
-
-    for filename in ARTIFACTS:
-        artifact_path = media_dir / filename
-        print(f"Uploading {artifact_path.name} ({artifact_path.stat().st_size / (1024 * 1024):.2f} MB) to {args.repo_id} ({args.repo_type})...")
-        api.upload_file(
-            path_or_fileobj=str(artifact_path),
-            path_in_repo=filename,
+    if not api.repo_exists(repo_id=args.repo_id, repo_type="space"):
+        api.create_repo(
             repo_id=args.repo_id,
-            repo_type=args.repo_type,
-            commit_message=f"Upload {filename}",
+            repo_type="space",
+            space_sdk="docker",
+            private=args.private,
+            exist_ok=True,
         )
 
-    if args.repo_type == "model":
-        print(f"Uploading model card README.md to {args.repo_id}...")
+    for local_path, path_in_repo in SPACE_FILES:
+        size_mb = local_path.stat().st_size / (1024 * 1024)
+        print(f"Uploading {path_in_repo} ({size_mb:.2f} MB) to {args.repo_id}...")
         api.upload_file(
-            path_or_fileobj=MODEL_CARD.encode("utf-8"),
-            path_in_repo="README.md",
+            path_or_fileobj=str(local_path),
+            path_in_repo=path_in_repo,
             repo_id=args.repo_id,
-            repo_type="model",
-            commit_message="Update model card",
+            repo_type="space",
+            commit_message=f"Update {path_in_repo}",
         )
 
-    url_prefix = "spaces/" if args.repo_type == "space" else ""
-    print(f"Done! Repository: https://huggingface.co/{url_prefix}{args.repo_id}")
+    owner, space_name = args.repo_id.split("/", 1)
+    space_slug = f"{owner}-{space_name}".lower().replace("_", "-")
+    print(f"Done! Space page: https://huggingface.co/spaces/{args.repo_id}")
+    print(f"API base URL: https://{space_slug}.hf.space")
 
 
 if __name__ == "__main__":

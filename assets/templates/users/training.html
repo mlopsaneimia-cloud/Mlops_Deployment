@@ -1,12 +1,14 @@
 {% extends 'users/userbase.html' %}
 {% block contents %}
 <div class="container py-4">
+    <div id="trainingError" class="alert alert-danger border-0 rounded-lg shadow-sm d-none mb-4"></div>
+
     <div class="row g-4">
         <!-- Dashboard Summary -->
         <div class="col-lg-4">
             <div class="card glass-card border-0 shadow-lg h-100 p-4 animate__animated animate__fadeInLeft">
                 <div class="text-center py-4">
-                    <div class="display-1 font-weight-bold mb-0" style="color: #667eea;">{{ hybrid_accuracy }}%</div>
+                    <div id="hybridAccuracy" class="display-1 font-weight-bold mb-0" style="color: #667eea;">--%</div>
                     <div class="text-muted text-uppercase small font-weight-bold letter-spacing-1">Hybrid Model Accuracy</div>
                 </div>
                 <hr class="my-4">
@@ -25,6 +27,9 @@
                     </div>
                 </div>
                 <div class="mt-auto pt-5">
+                    <button id="rerunTrainBtn" type="button" class="btn btn-outline-primary w-100 rounded-pill py-2 mb-3">
+                        <i class="fas fa-sync-alt me-2"></i>Re-run Benchmark
+                    </button>
                     <a href="{% url 'prediction' %}" class="btn btn-primary w-100 rounded-pill py-3 shadow-lg">
                         <i class="fas fa-vial-circle-check me-2"></i>Go to Predictions
                     </a>
@@ -37,14 +42,12 @@
             <div class="card glass-card border-0 shadow-lg h-100 p-4 animate__animated animate__fadeInRight">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <h5 class="font-weight-bold text-dark m-0"><i class="fas fa-chart-bar me-2" style="color: #667eea;"></i>Algorithm Comparison</h5>
-                    <span class="badge badge-success p-2 px-3 rounded-pill">Model Optimization Complete</span>
+                    <span id="trainingStatusBadge" class="badge badge-info p-2 px-3 rounded-pill">Running on Hugging Face...</span>
                 </div>
 
-                {% if message %}
-                <div class="alert alert-success border-0 rounded-pill shadow-sm mb-4">
-                    <i class="fas fa-check-circle me-2"></i> {{ message }}
+                <div id="trainingSuccess" class="alert alert-success border-0 rounded-pill shadow-sm mb-4 d-none">
+                    <i class="fas fa-check-circle me-2"></i> <span id="trainingSuccessText"></span>
                 </div>
-                {% endif %}
 
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
@@ -57,21 +60,13 @@
                                 <th class="border-0">Latency</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            {% for res in results %}
-                            <tr {% if 'Hybrid' in res.model_name %}class="hybrid-row"{% endif %}>
-                                <td class="font-weight-bold">
-                                    {% if 'Hybrid' in res.model_name %}
-                                        <i class="fas fa-star text-warning me-1"></i>
-                                    {% endif %}
-                                    {{ res.model_name }}
+                        <tbody id="trainingResultsBody">
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">
+                                    <span class="spinner-border spinner-border-sm mr-2" role="status" aria-hidden="true"></span>
+                                    Training & benchmarking models on Hugging Face Space...
                                 </td>
-                                <td>{{ res.accuracy }}%</td>
-                                <td>{{ res.precision }}%</td>
-                                <td>{{ res.f1 }}%</td>
-                                <td class="text-muted small">{{ res.train_time }}s</td>
                             </tr>
-                            {% endfor %}
                         </tbody>
                     </table>
                 </div>
@@ -97,4 +92,71 @@
     .table td { vertical-align: middle; padding: 1.2rem 0.75rem; }
     .rounded-lg { border-radius: 12px; }
 </style>
+
+{{ hf_api_url|json_script:"hf-api-url" }}
+<script>
+(function () {
+    const HF_API_URL = JSON.parse(document.getElementById("hf-api-url").textContent);
+    const accuracyEl = document.getElementById("hybridAccuracy");
+    const badgeEl = document.getElementById("trainingStatusBadge");
+    const successEl = document.getElementById("trainingSuccess");
+    const successTextEl = document.getElementById("trainingSuccessText");
+    const errorEl = document.getElementById("trainingError");
+    const tbodyEl = document.getElementById("trainingResultsBody");
+    const rerunBtn = document.getElementById("rerunTrainBtn");
+
+    async function runTraining() {
+        errorEl.classList.add("d-none");
+        successEl.classList.add("d-none");
+        rerunBtn.disabled = true;
+        badgeEl.className = "badge badge-info p-2 px-3 rounded-pill";
+        badgeEl.textContent = "Running on Hugging Face...";
+        tbodyEl.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm mr-2"></span>Training & benchmarking models on Hugging Face Space...</td></tr>';
+
+        try {
+            const resp = await fetch(HF_API_URL + "/train", { method: "POST" });
+            if (!resp.ok) {
+                throw new Error("Training API returned HTTP " + resp.status);
+            }
+            const data = await resp.json();
+
+            accuracyEl.textContent = data.hybrid_accuracy + "%";
+            badgeEl.className = "badge badge-success p-2 px-3 rounded-pill";
+            badgeEl.textContent = "Model Optimization Complete";
+            successTextEl.textContent = data.message || "Hybrid Model trained successfully";
+            successEl.classList.remove("d-none");
+
+            tbodyEl.innerHTML = "";
+            (data.results || []).forEach(function (res) {
+                const tr = document.createElement("tr");
+                const isHybrid = res.model_name.indexOf("Hybrid") !== -1;
+                if (isHybrid) {
+                    tr.className = "hybrid-row";
+                }
+                tr.innerHTML =
+                    '<td class="font-weight-bold">' +
+                    (isHybrid ? '<i class="fas fa-star text-warning mr-1"></i>' : "") +
+                    res.model_name +
+                    "</td>" +
+                    "<td>" + res.accuracy + "%</td>" +
+                    "<td>" + res.precision + "%</td>" +
+                    "<td>" + res.f1 + "%</td>" +
+                    '<td class="text-muted small">' + res.train_time + "s</td>";
+                tbodyEl.appendChild(tr);
+            });
+        } catch (err) {
+            badgeEl.className = "badge badge-danger p-2 px-3 rounded-pill";
+            badgeEl.textContent = "Benchmark Unavailable";
+            errorEl.textContent = "Could not load training benchmark from Hugging Face Space (" + err.message + ").";
+            errorEl.classList.remove("d-none");
+            tbodyEl.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-4">Failed to reach Hugging Face Space.</td></tr>';
+        } finally {
+            rerunBtn.disabled = false;
+        }
+    }
+
+    rerunBtn.addEventListener("click", runTraining);
+    document.addEventListener("DOMContentLoaded", runTraining);
+})();
+</script>
 {% endblock %}

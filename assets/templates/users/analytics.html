@@ -1,6 +1,12 @@
 {% extends 'users/userbase.html' %}
 {% block contents %}
 <div class="container py-4">
+    <div id="analyticsLoading" class="alert alert-info text-center border-0 rounded-pill shadow-sm mb-4">
+        <span class="spinner-border spinner-border-sm mr-2" role="status" aria-hidden="true"></span>
+        Loading dataset visualizations from Hugging Face Space...
+    </div>
+    <div id="analyticsError" class="alert alert-danger text-center border-0 rounded-lg shadow-sm mb-4 d-none"></div>
+
     <div class="row g-4">
         <!-- Count Plot -->
         <div class="col-lg-6">
@@ -10,7 +16,7 @@
                     <small class="text-muted">Balance between Anaemic & Non-Anaemic records</small>
                 </div>
                 <div class="card-body text-center p-4">
-                    <img src="data:image/png;base64,{{ charts.count_plot }}" class="img-fluid rounded-lg shadow-sm" alt="Count Plot">
+                    <img id="chartCount" class="img-fluid rounded-lg shadow-sm d-none" alt="Count Plot">
                 </div>
             </div>
         </div>
@@ -23,7 +29,7 @@
                     <small class="text-muted">Anaemia prevalence across biological genders</small>
                 </div>
                 <div class="card-body text-center p-4">
-                    <img src="data:image/png;base64,{{ charts.gender_plot }}" class="img-fluid rounded-lg shadow-sm" alt="Gender Plot">
+                    <img id="chartGender" class="img-fluid rounded-lg shadow-sm d-none" alt="Gender Plot">
                 </div>
             </div>
         </div>
@@ -36,7 +42,7 @@
                     <small class="text-muted">Distribution frequency of Hb levels in dataset</small>
                 </div>
                 <div class="card-body text-center p-4">
-                    <img src="data:image/png;base64,{{ charts.hb_plot }}" class="img-fluid rounded-lg shadow-sm" alt="Hb Plot">
+                    <img id="chartHb" class="img-fluid rounded-lg shadow-sm d-none" alt="Hb Plot">
                 </div>
             </div>
         </div>
@@ -49,7 +55,7 @@
                     <small class="text-muted">Heatmap showing relationships between attributes</small>
                 </div>
                 <div class="card-body text-center p-4">
-                    <img src="data:image/png;base64,{{ charts.corr_plot }}" class="img-fluid rounded-lg shadow-sm" alt="Correlation Plot">
+                    <img id="chartCorr" class="img-fluid rounded-lg shadow-sm d-none" alt="Correlation Plot">
                 </div>
             </div>
         </div>
@@ -61,4 +67,40 @@
     .glass-card { transition: transform 0.3s ease; }
     .glass-card:hover { transform: scale(1.02); }
 </style>
+
+{{ hf_api_url|json_script:"hf-api-url" }}
+<script>
+(function () {
+    const HF_API_URL = JSON.parse(document.getElementById("hf-api-url").textContent);
+    const loadingEl = document.getElementById("analyticsLoading");
+    const errorEl = document.getElementById("analyticsError");
+
+    function setChart(id, b64) {
+        if (!b64) return;
+        const img = document.getElementById(id);
+        img.src = "data:image/png;base64," + b64;
+        img.classList.remove("d-none");
+    }
+
+    document.addEventListener("DOMContentLoaded", async function () {
+        try {
+            const resp = await fetch(HF_API_URL + "/analytics");
+            if (!resp.ok) {
+                throw new Error("Analytics API returned HTTP " + resp.status);
+            }
+            const data = await resp.json();
+            const charts = data.charts || {};
+            setChart("chartCount", charts.count_plot);
+            setChart("chartGender", charts.gender_plot);
+            setChart("chartHb", charts.hb_plot);
+            setChart("chartCorr", charts.corr_plot);
+        } catch (err) {
+            errorEl.textContent = "Could not load analytics from Hugging Face Space (" + err.message + ").";
+            errorEl.classList.remove("d-none");
+        } finally {
+            loadingEl.classList.add("d-none");
+        }
+    });
+})();
+</script>
 {% endblock %}

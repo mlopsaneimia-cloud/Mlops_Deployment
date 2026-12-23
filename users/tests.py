@@ -1,19 +1,24 @@
+import json
 import tempfile
-from unittest.mock import patch
+from django.contrib.auth.hashers import make_password
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from sklearn.linear_model import LogisticRegression
-from sklearn.preprocessing import StandardScaler
-import numpy as np
 
 from users.model_registry import ensure_model_artifacts
+from users.models import PredictionHistoryModel, UserRegistrationModel
 
 
 class CoreRoutesTests(TestCase):
-    def test_public_pages_render(self):
-        for name in ("index", "UserLogin", "AdminLogin", "UserRegister", "prediction"):
-            response = self.client.get(reverse(name))
-            self.assertEqual(response.status_code, 200, f"Route {name} failed")
+    def test_public_pages_render_with_hf_api_url(self):
+        with override_settings(HF_API_URL="https://example-space.hf.space"):
+            for name in ("index", "UserLogin", "AdminLogin", "UserRegister"):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 200, f"Route {name} failed")
+
+            for name in ("prediction", "training", "visual_analytics"):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 200, f"Route {name} failed")
+                self.assertIn("https://example-space.hf.space", response.content.decode("utf-8"))
 
     def test_health_check_endpoint(self):
         response = self.client.get(reverse("health_check"))
@@ -29,34 +34,74 @@ class ModelRegistryTests(TestCase):
                     ensure_model_artifacts()
 
 
-class PredictionViewTests(TestCase):
-    def test_prediction_post_generates_xai_plots(self):
-        X = np.array(
-            [
-                [1.0, 15.0, 29.0, 33.0, 88.0],
-                [0.0, 9.5, 22.0, 29.0, 72.0],
-                [1.0, 14.2, 28.0, 32.5, 86.0],
-                [0.0, 8.8, 21.0, 28.5, 70.0],
-            ]
+class SavePredictionAndReportTests(TestCase):
+    def setUp(self):
+        self.user = UserRegistrationModel.objects.create(
+            name="Test Patient",
+            loginid="testpatient",
+            password=make_password("Secret123!"),
+            mobile="9876543210",
+            email="patient@example.com",
+            locality="City",
+            address="123 Main St",
+            city="City",
+            state="State",
+            status="activated",
         )
-        y = np.array([0, 1, 0, 1])
-        scaler = StandardScaler().fit(X)
-        clf = LogisticRegression(random_state=42).fit(scaler.transform(X), y)
 
-        with patch("users.views.load_model_and_scaler", return_value=(clf, scaler)):
-            response = self.client.post(
-                reverse("prediction"),
-                {
-                    "Gender": "0",
-                    "Hemoglobin": "9.2",
-                    "MCH": "22.5",
-                    "MCHC": "29.5",
-                    "MCV": "73.0",
-                },
-            )
+    def test_save_prediction_logged_in_and_pdf_report(self):
+        session = self.client.session
+        session["id"] = self.user.id
+        session.save()
 
+        payload = {
+            "inputs": {
+                "Gender": 0.0,
+                "Hemoglobin": 9.2,
+                "MCH": 22.5,
+                "MCHC": 29.5,
+                "MCV": 73.0,
+            },
+            "result": "Anaemia Detected",
+            "confidence": 96.5,
+            "risk_level": "High Risk",
+        }
+        response = self.client.post(
+            reverse("save_prediction"),
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
         self.assertEqual(response.status_code, 200)
-        html = response.content.decode("utf-8")
-        self.assertIn("data:image/png;base64,", html)
-        self.assertIn("SHAP Plot", html)
-        self.assertIn("LIME Plot", html)
+        history_id = response.json().get("history_id")
+        self.assertIsNotNone(history_id)
+
+        record = PredictionHistoryModel.objects.get(id=history_id)
+        self.assertEqual(record.user_id, self.user.id)
+        self.assertEqual(record.result, "Anaemia Detected")
+
+        pdf_resp = self.client.get(reverse("download_report", args=[history_id]))
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp["Content-Type"], "application/pdf")
+        self.assertTrue(pdf_resp.content.startswith(b"%PDF-"))
+
+    def test_save_prediction_anonymous_returns_null_history_id(self):
+        payload = {
+            "inputs": {
+                "Gender": 1.0,
+                "Hemoglobin": 14.5,
+                "MCH": 28.0,
+                "MCHC": 33.0,
+                "MCV": 86.0,
+            },
+            "result": "No Anaemia Detected",
+            "confidence": 98.0,
+            "risk_level": "Low Risk",
+        }
+        response = self.client.post(
+            reverse("save_prediction"),
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json().get("history_id"))
+        self.assertEqual(PredictionHistoryModel.objects.count(), 0)

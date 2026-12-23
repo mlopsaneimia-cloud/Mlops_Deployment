@@ -8,72 +8,75 @@
                 <div class="card-body p-5">
                     <h1 class="text-center fw-bold mb-2" style="color: #667eea;"><i class="fas fa-stethoscope me-3"></i>Patient Diagnosis</h1>
                     <p class="text-center text-muted mb-5 lead">Analyze medical parameters using Advanced Hybrid ML & XAI</p>
-                    
-                    <form method="POST">
+
+                    <form id="predictForm" method="POST">
                         {% csrf_token %}
                         <div class="row g-4">
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label font-weight-bold text-dark">Biological Gender</label>
-                                    <select name="Gender" class="form-control form-control-lg border-2 shadow-sm" required>
-                                        <option value="1" {% if inputs.Gender == 1.0 %}selected{% endif %}>Male</option>
-                                        <option value="0" {% if inputs.Gender == 0.0 %}selected{% endif %}>Female</option>
+                                    <select id="inputGender" name="Gender" class="form-control form-control-lg border-2 shadow-sm" required>
+                                        <option value="1">Male</option>
+                                        <option value="0">Female</option>
                                     </select>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label font-weight-bold text-dark">Hemoglobin (Hb) Level</label>
-                                    <input type="number" step="0.01" name="Hemoglobin" value="{{ inputs.Hemoglobin }}" class="form-control form-control-lg border-2 shadow-sm" placeholder="e.g. 12.5" required>
+                                    <input id="inputHb" type="number" step="0.01" name="Hemoglobin" class="form-control form-control-lg border-2 shadow-sm" placeholder="e.g. 12.5" required>
                                     <small class="text-muted">Grams per deciliter (g/dL)</small>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="form-group">
                                     <label class="form-label font-weight-bold text-dark">MCH</label>
-                                    <input type="number" step="0.01" name="MCH" value="{{ inputs.MCH }}" class="form-control form-control-lg border-2 shadow-sm" required>
+                                    <input id="inputMCH" type="number" step="0.01" name="MCH" class="form-control form-control-lg border-2 shadow-sm" placeholder="e.g. 26.5" required>
                                     <small class="text-muted">Mean Corpuscular Hemoglobin</small>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="form-group">
                                     <label class="form-label font-weight-bold text-dark">MCHC</label>
-                                    <input type="number" step="0.01" name="MCHC" value="{{ inputs.MCHC }}" class="form-control form-control-lg border-2 shadow-sm" required>
+                                    <input id="inputMCHC" type="number" step="0.01" name="MCHC" class="form-control form-control-lg border-2 shadow-sm" placeholder="e.g. 31.2" required>
                                     <small class="text-muted">Hb concentration in cell</small>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="form-group">
                                     <label class="form-label font-weight-bold text-dark">MCV</label>
-                                    <input type="number" step="0.01" name="MCV" value="{{ inputs.MCV }}" class="form-control form-control-lg border-2 shadow-sm" required>
+                                    <input id="inputMCV" type="number" step="0.01" name="MCV" class="form-control form-control-lg border-2 shadow-sm" placeholder="e.g. 84.0" required>
                                     <small class="text-muted">Average red cell volume</small>
                                 </div>
                             </div>
                         </div>
                         <div class="text-center mt-5">
-                            <button type="submit" class="btn btn-primary btn-lg px-5 py-3 rounded-pill shadow-lg">
+                            <button id="predictBtn" type="submit" class="btn btn-primary btn-lg px-5 py-3 rounded-pill shadow-lg">
                                 <i class="fas fa-microscope me-2"></i>Run AI Diagnostics
                             </button>
                         </div>
                     </form>
+
+                    <div id="predictLoading" class="alert alert-info mt-4 text-center d-none rounded-pill border-0 shadow-sm">
+                        <span class="spinner-border spinner-border-sm mr-2" role="status" aria-hidden="true"></span>
+                        Running Hybrid ML + SHAP & LIME on Hugging Face Space... (if the Space was idle, first wake-up may take ~30s)
+                    </div>
+                    <div id="predictError" class="alert alert-danger mt-4 text-center d-none rounded-lg border-0 shadow-sm"></div>
                 </div>
             </div>
 
-            {% if result %}
             <!-- Results Dashboard -->
-            <div class="animate__animated animate__fadeInUp">
+            <div id="resultsDashboard" class="d-none animate__animated animate__fadeInUp">
                 <div class="row g-4 mb-4">
                     <!-- Result Summary Card -->
                     <div class="col-md-4">
-                        <div class="card h-100 border-0 shadow-lg p-4 text-center {% if 'No' in result %}bg-success-light{% else %}bg-danger-light{% endif %}" style="border-radius: 20px;">
+                        <div id="resultCard" class="card h-100 border-0 shadow-lg p-4 text-center bg-success-light" style="border-radius: 20px;">
                             <h6 class="text-uppercase font-weight-bold text-muted mb-3">AI Prediction</h6>
-                            <h2 class="font-weight-bold mb-3 {% if 'No' in result %}text-success{% else %}text-danger{% endif %}">{{ result }}</h2>
+                            <h2 id="resultText" class="font-weight-bold mb-3 text-success"></h2>
                             <div class="mt-auto">
-                                <div class="h3 font-weight-bold mb-0 text-dark">{{ confidence }}%</div>
+                                <div id="confidenceText" class="h3 font-weight-bold mb-0 text-dark"></div>
                                 <div class="text-muted small">Confidence Score</div>
-                                <div class="badge mt-3 p-2 px-3 rounded-pill {% if risk_level == 'High Risk' %}bg-danger text-white{% elif risk_level == 'Medium Risk' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
-                                    {{ risk_level }}
-                                </div>
+                                <div id="riskBadge" class="badge mt-3 p-2 px-3 rounded-pill bg-info text-dark"></div>
                             </div>
                         </div>
                     </div>
@@ -82,7 +85,7 @@
                     <div class="col-md-8">
                         <div class="card h-100 border-0 shadow-lg p-4 bg-white" style="border-radius: 20px;">
                             <h5 class="font-weight-bold text-dark mb-4"><i class="fas fa-brain me-2" style="color: #667eea;"></i>Explainable AI (XAI) Analysis</h5>
-                            
+
                             <ul class="nav nav-pills mb-4" id="xaiTab" role="tablist">
                                 <li class="nav-item">
                                     <a class="nav-link active rounded-pill px-4" id="shap-tab" data-toggle="pill" href="#shap" role="tab">SHAP Impact</a>
@@ -91,25 +94,13 @@
                                     <a class="nav-link rounded-pill px-4" id="lime-tab" data-toggle="pill" href="#lime" role="tab">LIME Analysis</a>
                                 </li>
                             </ul>
-                            
+
                             <div class="tab-content" id="xaiTabContent">
                                 <div class="tab-pane fade show active text-center" id="shap" role="tabpanel">
-                                    {% if xai.shap_plot %}
-                                        <img src="data:image/png;base64,{{ xai.shap_plot }}" class="img-fluid rounded border shadow-sm" alt="SHAP Plot">
-                                    {% elif xai.shap_error %}
-                                        <div class="py-5 text-danger">{{ xai.shap_error }}</div>
-                                    {% else %}
-                                        <div class="py-5 text-muted">SHAP visualization unavailable.</div>
-                                    {% endif %}
+                                    <div class="py-5 text-muted">SHAP visualization unavailable.</div>
                                 </div>
                                 <div class="tab-pane fade text-center" id="lime" role="tabpanel">
-                                    {% if xai.lime_plot %}
-                                        <img src="data:image/png;base64,{{ xai.lime_plot }}" class="img-fluid rounded border shadow-sm" alt="LIME Plot">
-                                    {% elif xai.lime_error %}
-                                        <div class="py-5 text-danger">{{ xai.lime_error }}</div>
-                                    {% else %}
-                                        <div class="py-5 text-muted">LIME visualization unavailable.</div>
-                                    {% endif %}
+                                    <div class="py-5 text-muted">LIME visualization unavailable.</div>
                                 </div>
                             </div>
                         </div>
@@ -118,17 +109,14 @@
 
                 <!-- Action Buttons -->
                 <div class="text-center d-flex flex-wrap justify-content-center" style="gap: 0.75rem;">
-                    {% if history_id %}
-                    <a href="{% url 'download_report' history_id %}" class="btn btn-success btn-lg rounded-pill px-4 shadow-lg">
+                    <a id="downloadReportBtn" href="#" class="btn btn-success btn-lg rounded-pill px-4 shadow-lg d-none">
                         <i class="fas fa-file-pdf me-2"></i>Download Clinical Report
                     </a>
-                    {% endif %}
                     <a href="{% url 'prediction_history' %}" class="btn btn-outline-primary btn-lg rounded-pill px-4">
                         <i class="fas fa-history me-2"></i>View History
                     </a>
                 </div>
             </div>
-            {% endif %}
         </div>
     </div>
 </div>
@@ -145,4 +133,119 @@
     .btn-lg { transition: all 0.3s ease; }
     .btn-lg:hover { transform: translateY(-3px); }
 </style>
+
+{{ hf_api_url|json_script:"hf-api-url" }}
+<script>
+(function () {
+    const HF_API_URL = JSON.parse(document.getElementById("hf-api-url").textContent);
+    const SAVE_URL = "{% url 'save_prediction' %}";
+    const REPORT_URL_TEMPLATE = "{% url 'download_report' 0 %}";
+
+    const form = document.getElementById("predictForm");
+    const predictBtn = document.getElementById("predictBtn");
+    const loadingEl = document.getElementById("predictLoading");
+    const errorEl = document.getElementById("predictError");
+    const dashboardEl = document.getElementById("resultsDashboard");
+    const resultCard = document.getElementById("resultCard");
+    const resultText = document.getElementById("resultText");
+    const confidenceText = document.getElementById("confidenceText");
+    const riskBadge = document.getElementById("riskBadge");
+    const shapPane = document.getElementById("shap");
+    const limePane = document.getElementById("lime");
+    const downloadBtn = document.getElementById("downloadReportBtn");
+
+    function renderPlot(container, plotBase64, errorMsg, altText, emptyText) {
+        container.innerHTML = "";
+        if (plotBase64) {
+            const img = document.createElement("img");
+            img.src = "data:image/png;base64," + plotBase64;
+            img.className = "img-fluid rounded border shadow-sm";
+            img.alt = altText;
+            container.appendChild(img);
+        } else {
+            const div = document.createElement("div");
+            div.className = errorMsg ? "py-5 text-danger" : "py-5 text-muted";
+            div.textContent = errorMsg || emptyText;
+            container.appendChild(div);
+        }
+    }
+
+    form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        errorEl.classList.add("d-none");
+        loadingEl.classList.remove("d-none");
+        predictBtn.disabled = true;
+        downloadBtn.classList.add("d-none");
+
+        const inputs = {
+            Gender: parseFloat(document.getElementById("inputGender").value),
+            Hemoglobin: parseFloat(document.getElementById("inputHb").value),
+            MCH: parseFloat(document.getElementById("inputMCH").value),
+            MCHC: parseFloat(document.getElementById("inputMCHC").value),
+            MCV: parseFloat(document.getElementById("inputMCV").value)
+        };
+
+        try {
+            const resp = await fetch(HF_API_URL + "/predict", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(inputs)
+            });
+            if (!resp.ok) {
+                throw new Error("Inference API error (HTTP " + resp.status + ")");
+            }
+            const data = await resp.json();
+
+            const isNoAnaemia = data.result.indexOf("No") !== -1;
+            resultCard.className = "card h-100 border-0 shadow-lg p-4 text-center " + (isNoAnaemia ? "bg-success-light" : "bg-danger-light");
+            resultText.className = "font-weight-bold mb-3 " + (isNoAnaemia ? "text-success" : "text-danger");
+            resultText.textContent = data.result;
+            confidenceText.textContent = data.confidence + "%";
+
+            riskBadge.textContent = data.risk_level;
+            if (data.risk_level === "High Risk") {
+                riskBadge.className = "badge mt-3 p-2 px-3 rounded-pill bg-danger text-white";
+            } else if (data.risk_level === "Medium Risk") {
+                riskBadge.className = "badge mt-3 p-2 px-3 rounded-pill bg-warning text-dark";
+            } else {
+                riskBadge.className = "badge mt-3 p-2 px-3 rounded-pill bg-info text-dark";
+            }
+
+            const xai = data.xai || {};
+            renderPlot(shapPane, xai.shap_plot, xai.shap_error, "SHAP Plot", "SHAP visualization unavailable.");
+            renderPlot(limePane, xai.lime_plot, xai.lime_error, "LIME Plot", "LIME visualization unavailable.");
+
+            dashboardEl.classList.remove("d-none");
+
+            const csrfToken = form.querySelector('input[name="csrfmiddlewaretoken"]').value;
+            const saveResp = await fetch(SAVE_URL, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrfToken
+                },
+                body: JSON.stringify({
+                    inputs: inputs,
+                    result: data.result,
+                    confidence: data.confidence,
+                    risk_level: data.risk_level
+                })
+            });
+            if (saveResp.ok) {
+                const saved = await saveResp.json();
+                if (saved.history_id) {
+                    downloadBtn.href = REPORT_URL_TEMPLATE.replace("/0/", "/" + saved.history_id + "/");
+                    downloadBtn.classList.remove("d-none");
+                }
+            }
+        } catch (err) {
+            errorEl.textContent = "Could not reach AI inference service (" + err.message + "). Please try again in a few seconds.";
+            errorEl.classList.remove("d-none");
+        } finally {
+            loadingEl.classList.add("d-none");
+            predictBtn.disabled = false;
+        }
+    });
+})();
+</script>
 {% endblock %}

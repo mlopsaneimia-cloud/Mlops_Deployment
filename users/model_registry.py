@@ -3,7 +3,6 @@
 import logging
 import os
 import threading
-import joblib
 from django.conf import settings
 
 logger = logging.getLogger("users")
@@ -73,6 +72,8 @@ def load_model_and_scaler():
             or _cached_artifacts["model_mtime"] != model_mtime
             or _cached_artifacts["scaler_mtime"] != scaler_mtime
         ):
+            import joblib
+
             logger.info("Loading model and scaler from %s", settings.MEDIA_ROOT)
             _cached_artifacts["model"] = joblib.load(model_path)
             _cached_artifacts["scaler"] = joblib.load(scaler_path)

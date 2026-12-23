@@ -145,7 +145,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 MEDIA_URL = '/media/'
 
-# Hugging Face Hub model registry settings
+# Hugging Face Hub & Space inference settings
+HF_API_URL = os.environ.get(
+    "HF_API_URL", "https://anei123-mlops-best-model-aniemia.hf.space"
+).rstrip("/")
 HF_REPO_ID = os.environ.get("HF_REPO_ID", "Anei123/MLOPS_BEST_MODEL_ANIEMIA")
 HF_REPO_TYPE = os.environ.get("HF_REPO_TYPE", "space")
 HF_TOKEN = os.environ.get("HF_TOKEN", "")
