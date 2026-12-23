@@ -1,0 +1,173 @@
+/* Mobile-first responsive enhancements across Anaemia AI templates */
+html,
+body {
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+}
+
+/* Bootstrap 4 compatibility for g-3 / g-4 spacing classes */
+.row.g-3 > [class*="col-"],
+.row.g-4 > [class*="col-"] {
+    margin-bottom: 1.25rem;
+}
+
+.row.g-3 > [class*="col-"]:last-child,
+.row.g-4 > [class*="col-"]:last-child {
+    margin-bottom: 0;
+}
+
+/* Touch-friendly tap targets */
+.navbar-toggler {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.45rem 0.75rem;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.table-responsive {
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 767.98px) {
+    .modern-navbar {
+        padding: 0.65rem 0;
+    }
+
+    .navbar-brand {
+        font-size: 1.15rem !important;
+        max-width: calc(100% - 60px);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .admin-badge {
+        display: none;
+    }
+
+    .navbar-nav {
+        padding-top: 0.75rem;
+        gap: 0.25rem;
+    }
+
+    .navbar-nav .nav-link {
+        padding: 0.65rem 1rem !important;
+        margin: 0.15rem 0;
+    }
+
+    .page-header {
+        padding: 2rem 0 !important;
+        margin-bottom: 1.5rem !important;
+    }
+
+    .page-header h2 {
+        font-size: 1.65rem !important;
+    }
+
+    .page-header .lead {
+        font-size: 0.95rem !important;
+    }
+
+    .hero-section {
+        min-height: auto !important;
+        padding: 5.5rem 0 3rem !important;
+        text-align: center;
+    }
+
+    .hero-content h1 {
+        font-size: 2rem !important;
+    }
+
+    .hero-content p {
+        font-size: 1rem !important;
+    }
+
+    .hero-image {
+        margin-top: 2rem;
+    }
+
+    .features-section,
+    .stats-section {
+        padding: 2.5rem 0 !important;
+    }
+
+    .section-title h2 {
+        font-size: 1.75rem !important;
+    }
+
+    .stat-item {
+        padding: 1rem 0.5rem !important;
+    }
+
+    .stat-number {
+        font-size: 2rem !important;
+    }
+
+    .card.p-5,
+    .card-body.p-5,
+    .glass-card.p-5,
+    .login-card,
+    .register-card,
+    .neat-welcome-box,
+    .neat-dashboard-section,
+    .neat-section {
+        padding: 1.35rem !important;
+        border-radius: 16px !important;
+    }
+
+    .neat-welcome-box h1 {
+        font-size: 1.6rem !important;
+    }
+
+    .login-header h1,
+    .register-header h1 {
+        font-size: 1.65rem !important;
+    }
+
+    .display-1 {
+        font-size: 3.25rem !important;
+    }
+
+    /* Prevent horizontal crowding on header toolbars */
+    .d-flex.justify-content-between.align-items-center {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+
+    .search-box {
+        width: 100%;
+    }
+
+    /* Prevent iOS zoom on focus & improve tap comfort */
+    input.form-control,
+    select.form-control,
+    textarea.form-control,
+    .form-control-neat,
+    .form-control-custom {
+        font-size: 16px !important;
+        min-height: 44px;
+    }
+
+    .btn-lg {
+        width: 100%;
+        padding: 0.85rem 1.25rem !important;
+        font-size: 1rem !important;
+    }
+
+    .nav-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .nav-pills .nav-item {
+        flex: 1 1 auto;
+        text-align: center;
+    }
+
+    .footer,
+    .modern-footer {
+        padding: 2rem 1rem !important;
+    }
+}

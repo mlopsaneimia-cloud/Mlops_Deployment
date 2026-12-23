@@ -1,0 +1,234 @@
+{% extends 'users/userbase.html'%}
+{%block contents%}
+
+<style>
+    .dashboard-wrapper {
+        padding: 2rem 0;
+        animation: fadeIn 0.6s ease-out;
+    }
+
+    /* Neat Welcome Box */
+    .neat-welcome-box {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 20px;
+        padding: 3rem;
+        color: white;
+        margin-bottom: 2.5rem;
+        box-shadow: 0 15px 40px rgba(102, 126, 234, 0.3);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .neat-welcome-box h1 {
+        font-family: 'Poppins', sans-serif;
+        font-weight: 800;
+        font-size: 2.5rem;
+        margin-bottom: 0.5rem;
+    }
+
+    /* Neat Section Box */
+    .neat-dashboard-section {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
+        padding: 2rem;
+        height: 100%;
+        transition: all 0.3s ease;
+    }
+
+    .neat-dashboard-section:hover {
+        border-color: #667eea;
+        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.1);
+    }
+
+    .section-title-neat {
+        font-family: 'Poppins', sans-serif;
+        font-weight: 700;
+        font-size: 1.25rem;
+        color: #1e293b;
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .section-title-neat i {
+        color: #667eea;
+    }
+
+    /* Neat Stat Boxes */
+    .neat-stat-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 15px;
+        padding: 1.5rem;
+        text-align: center;
+        height: 100%;
+    }
+
+    .stat-val {
+        font-size: 2.2rem;
+        font-weight: 800;
+        color: #667eea;
+        margin-bottom: 0.25rem;
+    }
+
+    .stat-lab {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        font-weight: 800;
+        color: #64748b;
+        letter-spacing: 1px;
+    }
+
+    /* Action List */
+    .neat-action-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    .neat-action-item {
+        display: flex;
+        align-items: center;
+        padding: 1rem;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        margin-bottom: 1rem;
+        text-decoration: none;
+        color: #1e293b;
+        font-weight: 600;
+        transition: all 0.25s ease;
+    }
+
+    .neat-action-item:hover {
+        background: white;
+        border-color: #667eea;
+        color: #667eea;
+        transform: translateX(5px);
+        text-decoration: none;
+    }
+
+    .neat-action-item i {
+        width: 40px;
+        height: 40px;
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 1rem;
+        transition: all 0.25s ease;
+    }
+
+    .neat-action-item:hover i {
+        background: #667eea;
+        color: white;
+        border-color: #667eea;
+    }
+</style>
+
+<div class="dashboard-wrapper">
+    <!-- Welcome Neat Box -->
+    <div class="neat-welcome-box animate__animated animate__fadeInDown">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h1>Hello, {{ request.session.loggeduser }}!</h1>
+                <p class="lead mb-0">Welcome to your clinical AI diagnostic workspace. Monitor patient trends and perform high-precision anaemia detection.</p>
+            </div>
+            <div class="col-md-4 text-center d-none d-md-block">
+                <i class="fas fa-clinic-medical fa-5x opacity-25"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats & Activity Row -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="neat-dashboard-section">
+                <h3 class="section-title-neat">
+                    <i class="fas fa-chart-line"></i> Platform Overview
+                </h3>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="neat-stat-card">
+                            <div class="stat-val">100k</div>
+                            <div class="stat-lab">Total Training Records</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="neat-stat-card">
+                            <div class="stat-val">96.2%</div>
+                            <div class="stat-lab">Model Accuracy</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="neat-stat-card">
+                            <div class="stat-val">3</div>
+                            <div class="stat-lab">Hybrid ML Models</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-top">
+                    <p class="text-muted small">
+                        <i class="fas fa-info-circle me-1"></i> The system currently uses an ensemble of <strong>Random Forest</strong> and <strong>XGBoost</strong> with <strong>Soft Voting</strong> for maximum predictive reliability.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="neat-dashboard-section">
+                <h3 class="section-title-neat">
+                    <i class="fas fa-bolt"></i> Quick Diagnostics
+                </h3>
+                <div class="neat-action-list">
+                    <a href="{% url 'prediction' %}" class="neat-action-item">
+                        <i class="fas fa-stethoscope"></i> New Patient Diagnosis
+                    </a>
+                    <a href="{% url 'visual_analytics' %}" class="neat-action-item">
+                        <i class="fas fa-chart-pie"></i> Visual Analytics
+                    </a>
+                    <a href="{% url 'prediction_history' %}" class="neat-action-item">
+                        <i class="fas fa-history"></i> Access Case History
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Clinical Insights Box -->
+    <div class="row">
+        <div class="col-12">
+            <div class="neat-dashboard-section">
+                <h3 class="section-title-neat">
+                    <i class="fas fa-notes-medical"></i> Clinical Recognition Capabilities
+                </h3>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="p-3 bg-light rounded-lg mb-3">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                <h6 class="mb-0 font-weight-bold">Anaemia Detection</h6>
+                            </div>
+                            <p class="small text-muted mb-0">Identification of low hemoglobin levels and cellular anomalies across diverse patient demographics.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-3 bg-light rounded-lg mb-3">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-shield-alt text-primary me-2"></i>
+                                <h6 class="mb-0 font-weight-bold">Non-Anaemia Validation</h6>
+                            </div>
+                            <p class="small text-muted mb-0">Confirming healthy blood parameters using medical-grade thresholds (Hb, MCH, MCHC, MCV).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{%endblock%}

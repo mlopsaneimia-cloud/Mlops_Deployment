@@ -1,0 +1,244 @@
+{%extends 'base.html'%}
+{%load static%}
+{%block contents%}
+
+<style>
+    .login-wrapper {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 4rem 0;
+    }
+
+    .login-container {
+        max-width: 480px;
+        width: 100%;
+        padding: 0 1.5rem;
+    }
+
+    .login-card {
+        background: white;
+        border-radius: 30px;
+        padding: 4rem;
+        box-shadow: 0 25px 70px rgba(0, 0, 0, 0.4);
+        animation: slideUp 0.6s ease-out;
+        position: relative;
+        overflow: hidden;
+    }
+
+    @keyframes slideUp {
+        from { opacity: 0; transform: translateY(40px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .login-header {
+        text-align: center;
+        margin-bottom: 3rem;
+    }
+
+    .login-icon {
+        width: 90px;
+        height: 90px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 25px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1.5rem;
+        box-shadow: 0 15px 35px rgba(102, 126, 234, 0.4);
+        color: white;
+        font-size: 2.8rem;
+    }
+
+    .admin-badge {
+        display: inline-block;
+        background: rgba(102, 126, 234, 0.1);
+        color: #667eea;
+        padding: 0.4rem 1.2rem;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 800;
+        margin-bottom: 1rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .login-header h1 {
+        font-family: 'Poppins', sans-serif;
+        font-size: 2.2rem;
+        font-weight: 800;
+        color: #1e293b;
+        margin-bottom: 0.5rem;
+    }
+
+    .login-header p {
+        color: #64748b;
+        font-size: 1.1rem;
+    }
+
+    .form-label {
+        font-weight: 700;
+        color: #334155;
+        margin-bottom: 0.6rem;
+        display: block;
+        font-size: 0.95rem;
+    }
+
+    .input-group-custom {
+        position: relative;
+        margin-bottom: 1.5rem;
+    }
+
+    .input-group-custom i {
+        position: absolute;
+        left: 1.25rem;
+        top: 1rem;
+        color: #94a3b8;
+        z-index: 10;
+        font-size: 1.1rem;
+    }
+
+    .form-control-custom {
+        width: 100%;
+        padding: 0.85rem 1rem 0.85rem 3.5rem;
+        border-radius: 15px;
+        border: 2px solid #e2e8f0;
+        font-size: 1rem;
+        transition: all 0.3s ease;
+        background-color: #f8fafc;
+    }
+
+    .form-control-custom:focus {
+        border-color: #667eea;
+        background-color: white;
+        box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+        outline: none;
+    }
+
+    .btn-login-submit {
+        width: 100%;
+        padding: 1rem;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        border-radius: 15px;
+        color: white;
+        font-weight: 700;
+        font-size: 1.1rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin-top: 1rem;
+        box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-login-submit:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 15px 35px rgba(102, 126, 234, 0.5);
+    }
+
+    .security-alert {
+        background: #fef2f2;
+        border: 1px solid #fee2e2;
+        color: #dc2626;
+        padding: 1rem;
+        border-radius: 15px;
+        margin-bottom: 1.5rem;
+        font-size: 0.9rem;
+        text-align: center;
+        font-weight: 600;
+    }
+
+    .security-footer {
+        background: #fffbeb;
+        border-radius: 15px;
+        padding: 1rem;
+        margin-top: 2rem;
+        color: #92400e;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .back-to-site {
+        text-align: center;
+        margin-top: 2rem;
+    }
+
+    .back-to-site a {
+        color: white;
+        text-decoration: none;
+        font-weight: 600;
+        opacity: 0.85;
+        transition: all 0.3s ease;
+    }
+
+    .back-to-site a:hover {
+        opacity: 1;
+        transform: translateX(-5px);
+    }
+</style>
+
+<div class="login-wrapper">
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="login-icon">
+                    <i class="fas fa-user-shield"></i>
+                </div>
+                <div class="admin-badge">Secure Administrative Access</div>
+                <h1>Admin Login</h1>
+                <p>Welcome back, Administrator</p>
+            </div>
+
+            {% if messages %}
+                {% for message in messages %}
+                <div class="security-alert animate__animated animate__shakeX">
+                    <i class="fas fa-exclamation-triangle me-2"></i> {{ message }}
+                </div>
+                {% endfor %}
+            {% endif %}
+
+            <form action="{% url 'AdminLoginCheck' %}" method="POST">
+                {% csrf_token %}
+
+                <div class="mb-4">
+                    <label class="form-label">Username</label>
+                    <div class="input-group-custom">
+                        <i class="fas fa-user-lock"></i>
+                        <input type="text" class="form-control-custom" name="loginid" required placeholder="Enter Admin Username">
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label">Password</label>
+                    <div class="input-group-custom">
+                        <i class="fas fa-key"></i>
+                        <input type="password" class="form-control-custom" name="pswd" required placeholder="Enter Admin Password">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-login-submit">
+                    <i class="fas fa-sign-in-alt me-2"></i> Unlock Admin Panel
+                </button>
+            </form>
+
+            <div class="security-footer">
+                <i class="fas fa-shield-check fa-lg text-warning"></i>
+                <div>
+                    <strong>Secure Session Active</strong><br>
+                    All administrative actions are encrypted and audited.
+                </div>
+            </div>
+        </div>
+
+        <div class="back-to-site">
+            <a href="{% url 'index' %}">
+                <i class="fas fa-arrow-left me-2"></i> Back to Main Platform
+            </a>
+        </div>
+    </div>
+</div>
+
+{%endblock%}

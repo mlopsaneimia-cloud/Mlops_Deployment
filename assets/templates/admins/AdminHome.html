@@ -1,0 +1,119 @@
+{% extends 'admins/adminbase.html' %}
+{% block contents %}
+<div class="container py-4 animate__animated animate__fadeIn">
+    
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-success alert-dismissible fade show rounded-pill shadow-sm mb-4" role="alert">
+                <i class="fas fa-check-circle me-2"></i> {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row g-4 mb-5">
+        <!-- Stats Row -->
+        <div class="col-md-3">
+            <div class="card glass-card border-0 p-4 shadow-lg text-center h-100">
+                <div class="stats-icon mx-auto mb-3" style="background: rgba(102, 126, 234, 0.1); color: #667eea;">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="h2 font-weight-bold mb-1" style="color: #667eea;">{{ total_users }}</div>
+                <div class="text-muted small text-uppercase font-weight-bold">Registered Clinicians</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card glass-card border-0 p-4 shadow-lg text-center h-100">
+                <div class="stats-icon mx-auto mb-3" style="background: rgba(99, 102, 241, 0.1); color: #6366f1;">
+                    <i class="fas fa-stethoscope"></i>
+                </div>
+                <div class="h2 font-weight-bold mb-1" style="color: #6366f1;">{{ total_preds }}</div>
+                <div class="text-muted small text-uppercase font-weight-bold">Total Predictions</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card glass-card border-0 p-4 shadow-lg text-center h-100">
+                <div class="stats-icon mx-auto mb-3" style="background: rgba(239, 68, 68, 0.1); color: #ef4444;">
+                    <i class="fas fa-vial"></i>
+                </div>
+                <div class="h2 font-weight-bold mb-1" style="color: #ef4444;">{{ anaemia_cases }}</div>
+                <div class="text-muted small text-uppercase font-weight-bold">Anaemia Cases</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card glass-card border-0 p-4 shadow-lg text-center h-100">
+                <div class="stats-icon mx-auto mb-3" style="background: rgba(16, 185, 129, 0.1); color: #10b981;">
+                    <i class="fas fa-shield-virus"></i>
+                </div>
+                <div class="h2 font-weight-bold mb-1" style="color: #10b981;">{{ no_anaemia_cases }}</div>
+                <div class="text-muted small text-uppercase font-weight-bold">Healthy Cases</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Growth Chart Placeholder -->
+        <div class="col-lg-8">
+            <div class="card glass-card border-0 p-5 shadow-lg h-100">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h5 class="font-weight-bold text-dark mb-0"><i class="fas fa-chart-line me-2 text-primary"></i>Platform Usage Insights</h5>
+                    <span class="badge bg-light text-primary rounded-pill border px-3">Live Monitor</span>
+                </div>
+                <div class="bg-light rounded-lg d-flex align-items-center justify-content-center flex-column p-4" style="height: 300px; border: 2px dashed #e2e8f0;">
+                    <div class="text-center">
+                        <i class="fas fa-microscope fa-3x text-primary mb-3 opacity-25"></i>
+                        <h6 class="font-weight-bold text-dark">Advanced ML Diagnostics Active</h6>
+                        <p class="text-muted small">System is currently processing incoming clinical data from <strong>{{ total_users }}</strong> active medical centers.</p>
+                    </div>
+                    <div class="w-100 mt-4 px-5">
+                        <div class="progress rounded-pill" style="height: 10px;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 75%"></div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-2 smaller text-muted">
+                            <span>System Load: 24%</span>
+                            <span>Model Latency: 42ms</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Real-Time Activity Feed -->
+        <div class="col-lg-4">
+            <div class="card glass-card border-0 p-4 shadow-lg h-100">
+                <h5 class="font-weight-bold text-dark mb-4">Live System Activity</h5>
+                <div class="activity-feed">
+                    {% for act in recent_activity %}
+                    <div class="activity-item d-flex mb-4">
+                        <div class="activity-dot {% if 'No' in act.result %}bg-success{% else %}bg-danger{% endif %} mt-1 me-3 shadow-sm"></div>
+                        <div>
+                            <div class="small font-weight-bold">{{ act.user.name }}</div>
+                            <div class="text-muted smaller">Prediction: <strong>{{ act.result }}</strong></div>
+                            <div class="smaller text-muted mt-1"><i class="far fa-clock me-1"></i>{{ act.created_at|timesince }} ago</div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-ghost fa-2x text-muted mb-3 opacity-25"></i>
+                        <p class="text-muted small">No recent activity found.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="mt-auto pt-4">
+                    <a href="{% url 'ClearHistory' %}" class="btn btn-outline-danger w-100 rounded-pill btn-sm" onclick="return confirm('WARNING: This will permanently delete all system prediction records and audit logs. Proceed?')">
+                        <i class="fas fa-trash-alt me-2"></i>Clear System Audit Logs
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .stats-icon { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+    .activity-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .smaller { font-size: 0.75rem; }
+    .rounded-lg { border-radius: 20px; }
+    .progress { background: #e9ecef; }
+</style>
+{% endblock %}

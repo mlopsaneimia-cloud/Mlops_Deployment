@@ -1,0 +1,83 @@
+{% extends 'users/userbase.html' %}
+{% block contents %}
+<div class="container py-4 animate__animated animate__fadeIn">
+    <div class="card glass-card border-0 shadow-lg p-5">
+        <div class="d-flex justify-content-between align-items-center mb-5">
+            <div>
+                <h2 class="font-weight-bold text-dark mb-1">Patient History</h2>
+                <p class="text-muted mb-0">Record of previous AI evaluations and reports</p>
+            </div>
+            <button class="btn btn-outline-primary rounded-pill px-4" onclick="window.print()">
+                <i class="fas fa-print me-2"></i>Export Logs
+            </button>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="bg-light text-muted small text-uppercase">
+                    <tr>
+                        <th class="border-0 px-4">Evaluation Date</th>
+                        <th class="border-0">Hb</th>
+                        <th class="border-0">MCH/MCHC</th>
+                        <th class="border-0">Diagnosis</th>
+                        <th class="border-0">Risk Level</th>
+                        <th class="border-0 text-center">Report</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in history %}
+                    <tr>
+                        <td class="px-4">
+                            <div class="font-weight-bold">{{ item.created_at|date:"M d, Y" }}</div>
+                            <div class="small text-muted">{{ item.created_at|date:"H:i A" }}</div>
+                        </td>
+                        <td><span class="badge bg-light text-dark border p-2">{{ item.hemoglobin }}</span></td>
+                        <td>
+                            <div class="small">MCH: {{ item.mch }}</div>
+                            <div class="small">MCHC: {{ item.mchc }}</div>
+                        </td>
+                        <td>
+                            <span class="badge {% if 'No' in item.result %}bg-success-light text-success{% else %}bg-danger-light text-danger{% endif %} p-2 px-3 rounded-pill">
+                                {{ item.result }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="dot me-2 {% if item.risk_level == 'High Risk' %}bg-danger{% elif item.risk_level == 'Medium Risk' %}bg-warning{% else %}bg-info{% endif %}"></div>
+                                <span class="small font-weight-bold">{{ item.risk_level }}</span>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            <a href="{% url 'download_report' item.id %}" class="btn btn-sm btn-outline-danger rounded-circle shadow-sm" style="width: 35px; height: 35px; padding: 5px;">
+                                <i class="fas fa-file-pdf"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-5">
+                            <div class="text-muted">
+                                <i class="fas fa-folder-open fa-3x mb-3 opacity-20"></i>
+                                <p>No records found in your diagnosis history.</p>
+                                <a href="{% url 'prediction' %}" class="btn btn-primary rounded-pill mt-2">Start First Prediction</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<style>
+    .bg-success-light { background-color: #dcfce7; }
+    .bg-danger-light { background-color: #fee2e2; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .table td { padding: 1.5rem 0.75rem; }
+    @media print {
+        .modern-navbar, .footer, .btn, .page-header { display: none !important; }
+        .glass-card { box-shadow: none !important; border: none !important; padding: 0 !important; }
+    }
+</style>
+{% endblock %}

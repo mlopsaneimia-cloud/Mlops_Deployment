@@ -1,0 +1,148 @@
+{% extends 'users/userbase.html' %}
+{% block contents %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <!-- Prediction Form Card -->
+            <div class="card glass-card border-0 shadow-lg mb-5 animate__animated animate__fadeIn">
+                <div class="card-body p-5">
+                    <h1 class="text-center fw-bold mb-2" style="color: #667eea;"><i class="fas fa-stethoscope me-3"></i>Patient Diagnosis</h1>
+                    <p class="text-center text-muted mb-5 lead">Analyze medical parameters using Advanced Hybrid ML & XAI</p>
+                    
+                    <form method="POST">
+                        {% csrf_token %}
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="form-label font-weight-bold text-dark">Biological Gender</label>
+                                    <select name="Gender" class="form-control form-control-lg border-2 shadow-sm" required>
+                                        <option value="1" {% if inputs.Gender == 1.0 %}selected{% endif %}>Male</option>
+                                        <option value="0" {% if inputs.Gender == 0.0 %}selected{% endif %}>Female</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="form-label font-weight-bold text-dark">Hemoglobin (Hb) Level</label>
+                                    <input type="number" step="0.01" name="Hemoglobin" value="{{ inputs.Hemoglobin }}" class="form-control form-control-lg border-2 shadow-sm" placeholder="e.g. 12.5" required>
+                                    <small class="text-muted">Grams per deciliter (g/dL)</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="form-label font-weight-bold text-dark">MCH</label>
+                                    <input type="number" step="0.01" name="MCH" value="{{ inputs.MCH }}" class="form-control form-control-lg border-2 shadow-sm" required>
+                                    <small class="text-muted">Mean Corpuscular Hemoglobin</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="form-label font-weight-bold text-dark">MCHC</label>
+                                    <input type="number" step="0.01" name="MCHC" value="{{ inputs.MCHC }}" class="form-control form-control-lg border-2 shadow-sm" required>
+                                    <small class="text-muted">Hb concentration in cell</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="form-label font-weight-bold text-dark">MCV</label>
+                                    <input type="number" step="0.01" name="MCV" value="{{ inputs.MCV }}" class="form-control form-control-lg border-2 shadow-sm" required>
+                                    <small class="text-muted">Average red cell volume</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-center mt-5">
+                            <button type="submit" class="btn btn-primary btn-lg px-5 py-3 rounded-pill shadow-lg">
+                                <i class="fas fa-microscope me-2"></i>Run AI Diagnostics
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {% if result %}
+            <!-- Results Dashboard -->
+            <div class="animate__animated animate__fadeInUp">
+                <div class="row g-4 mb-4">
+                    <!-- Result Summary Card -->
+                    <div class="col-md-4">
+                        <div class="card h-100 border-0 shadow-lg p-4 text-center {% if 'No' in result %}bg-success-light{% else %}bg-danger-light{% endif %}" style="border-radius: 20px;">
+                            <h6 class="text-uppercase font-weight-bold text-muted mb-3">AI Prediction</h6>
+                            <h2 class="font-weight-bold mb-3 {% if 'No' in result %}text-success{% else %}text-danger{% endif %}">{{ result }}</h2>
+                            <div class="mt-auto">
+                                <div class="h3 font-weight-bold mb-0 text-dark">{{ confidence }}%</div>
+                                <div class="text-muted small">Confidence Score</div>
+                                <div class="badge mt-3 p-2 px-3 rounded-pill {% if risk_level == 'High Risk' %}bg-danger text-white{% elif risk_level == 'Medium Risk' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
+                                    {{ risk_level }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- XAI Visualization Card -->
+                    <div class="col-md-8">
+                        <div class="card h-100 border-0 shadow-lg p-4 bg-white" style="border-radius: 20px;">
+                            <h5 class="font-weight-bold text-dark mb-4"><i class="fas fa-brain me-2" style="color: #667eea;"></i>Explainable AI (XAI) Analysis</h5>
+                            
+                            <ul class="nav nav-pills mb-4" id="xaiTab" role="tablist">
+                                <li class="nav-item">
+                                    <a class="nav-link active rounded-pill px-4" id="shap-tab" data-toggle="pill" href="#shap" role="tab">SHAP Impact</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link rounded-pill px-4" id="lime-tab" data-toggle="pill" href="#lime" role="tab">LIME Analysis</a>
+                                </li>
+                            </ul>
+                            
+                            <div class="tab-content" id="xaiTabContent">
+                                <div class="tab-pane fade show active text-center" id="shap" role="tabpanel">
+                                    {% if xai.shap_plot %}
+                                        <img src="data:image/png;base64,{{ xai.shap_plot }}" class="img-fluid rounded border shadow-sm" alt="SHAP Plot">
+                                    {% elif xai.shap_error %}
+                                        <div class="py-5 text-danger">{{ xai.shap_error }}</div>
+                                    {% else %}
+                                        <div class="py-5 text-muted">SHAP visualization unavailable.</div>
+                                    {% endif %}
+                                </div>
+                                <div class="tab-pane fade text-center" id="lime" role="tabpanel">
+                                    {% if xai.lime_plot %}
+                                        <img src="data:image/png;base64,{{ xai.lime_plot }}" class="img-fluid rounded border shadow-sm" alt="LIME Plot">
+                                    {% elif xai.lime_error %}
+                                        <div class="py-5 text-danger">{{ xai.lime_error }}</div>
+                                    {% else %}
+                                        <div class="py-5 text-muted">LIME visualization unavailable.</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="text-center d-flex flex-wrap justify-content-center" style="gap: 0.75rem;">
+                    {% if history_id %}
+                    <a href="{% url 'download_report' history_id %}" class="btn btn-success btn-lg rounded-pill px-4 shadow-lg">
+                        <i class="fas fa-file-pdf me-2"></i>Download Clinical Report
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'prediction_history' %}" class="btn btn-outline-primary btn-lg rounded-pill px-4">
+                        <i class="fas fa-history me-2"></i>View History
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+    .bg-success-light { background-color: #f0fdf4; border: 1px solid #dcfce7; }
+    .bg-danger-light { background-color: #fef2f2; border: 1px solid #fee2e2; }
+    .nav-pills .nav-link.active {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+        box-shadow: 0 4px 10px rgba(102, 126, 234, 0.3);
+    }
+    .nav-link { color: #64748b !important; }
+    .form-control-lg { border-radius: 12px; }
+    .btn-lg { transition: all 0.3s ease; }
+    .btn-lg:hover { transform: translateY(-3px); }
+</style>
+{% endblock %}

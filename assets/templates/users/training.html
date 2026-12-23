@@ -1,0 +1,100 @@
+{% extends 'users/userbase.html' %}
+{% block contents %}
+<div class="container py-4">
+    <div class="row g-4">
+        <!-- Dashboard Summary -->
+        <div class="col-lg-4">
+            <div class="card glass-card border-0 shadow-lg h-100 p-4 animate__animated animate__fadeInLeft">
+                <div class="text-center py-4">
+                    <div class="display-1 font-weight-bold mb-0" style="color: #667eea;">{{ hybrid_accuracy }}%</div>
+                    <div class="text-muted text-uppercase small font-weight-bold letter-spacing-1">Hybrid Model Accuracy</div>
+                </div>
+                <hr class="my-4">
+                <div class="d-grid gap-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="text-muted"><i class="fas fa-database me-2"></i>Dataset Records</span>
+                        <span class="font-weight-bold">100,000</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="text-muted"><i class="fas fa-layer-group me-2"></i>Algorithms</span>
+                        <span class="font-weight-bold">Voting (RF+XGB)</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted"><i class="fas fa-vial me-2"></i>Test Split</span>
+                        <span class="font-weight-bold">20%</span>
+                    </div>
+                </div>
+                <div class="mt-auto pt-5">
+                    <a href="{% url 'prediction' %}" class="btn btn-primary w-100 rounded-pill py-3 shadow-lg">
+                        <i class="fas fa-vial-circle-check me-2"></i>Go to Predictions
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Comparison -->
+        <div class="col-lg-8">
+            <div class="card glass-card border-0 shadow-lg h-100 p-4 animate__animated animate__fadeInRight">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h5 class="font-weight-bold text-dark m-0"><i class="fas fa-chart-bar me-2" style="color: #667eea;"></i>Algorithm Comparison</h5>
+                    <span class="badge badge-success p-2 px-3 rounded-pill">Model Optimization Complete</span>
+                </div>
+
+                {% if message %}
+                <div class="alert alert-success border-0 rounded-pill shadow-sm mb-4">
+                    <i class="fas fa-check-circle me-2"></i> {{ message }}
+                </div>
+                {% endif %}
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="text-muted small text-uppercase">
+                            <tr>
+                                <th class="border-0">Algorithm</th>
+                                <th class="border-0">Accuracy</th>
+                                <th class="border-0">Precision</th>
+                                <th class="border-0">F1-Score</th>
+                                <th class="border-0">Latency</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for res in results %}
+                            <tr {% if 'Hybrid' in res.model_name %}class="hybrid-row"{% endif %}>
+                                <td class="font-weight-bold">
+                                    {% if 'Hybrid' in res.model_name %}
+                                        <i class="fas fa-star text-warning me-1"></i>
+                                    {% endif %}
+                                    {{ res.model_name }}
+                                </td>
+                                <td>{{ res.accuracy }}%</td>
+                                <td>{{ res.precision }}%</td>
+                                <td>{{ res.f1 }}%</td>
+                                <td class="text-muted small">{{ res.train_time }}s</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-4 p-3 bg-light rounded-lg border">
+                    <p class="small text-muted mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        The <strong>Hybrid Model</strong> utilizes Soft Voting across Random Forest and XGBoost to achieve maximum predictive stability.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .hybrid-row {
+        background: linear-gradient(90deg, rgba(102, 126, 234, 0.1) 0%, transparent 100%);
+        border-left: 4px solid #667eea !important;
+    }
+    .letter-spacing-1 { letter-spacing: 1px; }
+    .table thead th { border-bottom: 2px solid #f1f5f9; }
+    .table td { vertical-align: middle; padding: 1.2rem 0.75rem; }
+    .rounded-lg { border-radius: 12px; }
+</style>
+{% endblock %}

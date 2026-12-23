@@ -1,0 +1,121 @@
+{% extends 'users/userbase.html' %}
+{% load static %}
+{% block contents %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prediction History</title>
+
+<style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #e3f2fd, #ffffff);
+    margin: 0;
+    padding: 0;
+}
+
+.container {
+    width: 90%;
+    margin: 40px auto;
+    background: white;
+    padding: 30px;
+    border-radius: 14px;
+    box-shadow: 0px 10px 25px rgba(0,0,0,0.2);
+}
+
+.title {
+    text-align: center;
+    font-size: 30px;
+    font-weight: bold;
+    color: #1e3a8a;
+    margin-bottom: 25px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+th {
+    background: #1e3a8a;
+    color: white;
+    padding: 14px;
+    font-size: 16px;
+}
+
+td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    text-align: center;
+}
+
+tr:nth-child(even) {
+    background: #f8fafc;
+}
+
+tr:hover {
+    background: #e0f2fe;
+}
+
+.no-history {
+    text-align: center;
+    padding: 40px;
+    font-size: 18px;
+    color: #6b7280;
+}
+
+.disease-name {
+    font-weight: bold;
+    color: #047857;
+}
+
+.confidence {
+    color: #1e3a8a;
+    font-weight: bold;
+}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+
+<div class="title">
+    📊 Your Prediction History
+</div>
+
+{% if history %}
+<table>
+    <tr>
+        <th>Date & Time</th>
+        <th>Age</th>
+        <th>Gender</th>
+        <th>Predicted Disease</th>
+        <th>Confidence</th>
+    </tr>
+
+    {% for record in history %}
+    <tr>
+        <td>{{ record.prediction_date|date:"Y-m-d H:i" }}</td>
+        <td>{{ record.age }}</td>
+        <td>{% if record.gender == 1 %}Male{% else %}Female{% endif %}</td>
+        <td class="disease-name">{{ record.predicted_disease_name }}</td>
+        <td class="confidence">{{ record.confidence_score }}%</td>
+    </tr>
+    {% endfor %}
+
+</table>
+{% else %}
+<div class="no-history">
+    No prediction history found. Make your first prediction!
+</div>
+{% endif %}
+
+</div>
+
+</body>
+</html>
+{% endblock %}

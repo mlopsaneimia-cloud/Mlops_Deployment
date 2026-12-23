@@ -1,0 +1,64 @@
+{% extends 'users/userbase.html' %}
+{% block contents %}
+<div class="container py-4">
+    <div class="row g-4">
+        <!-- Count Plot -->
+        <div class="col-lg-6">
+            <div class="card glass-card border-0 h-100 shadow-lg animate__animated animate__fadeInUp">
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <h5 class="font-weight-bold text-dark mb-0"><i class="fas fa-chart-pie me-2" style="color: #667eea;"></i>Dataset Distribution</h5>
+                    <small class="text-muted">Balance between Anaemic & Non-Anaemic records</small>
+                </div>
+                <div class="card-body text-center p-4">
+                    <img src="data:image/png;base64,{{ charts.count_plot }}" class="img-fluid rounded-lg shadow-sm" alt="Count Plot">
+                </div>
+            </div>
+        </div>
+
+        <!-- Gender Plot -->
+        <div class="col-lg-6">
+            <div class="card glass-card border-0 h-100 shadow-lg animate__animated animate__fadeInUp" style="animation-delay: 0.1s;">
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <h5 class="font-weight-bold text-dark mb-0"><i class="fas fa-venus-mars me-2" style="color: #ec4899;"></i>Gender Demographics</h5>
+                    <small class="text-muted">Anaemia prevalence across biological genders</small>
+                </div>
+                <div class="card-body text-center p-4">
+                    <img src="data:image/png;base64,{{ charts.gender_plot }}" class="img-fluid rounded-lg shadow-sm" alt="Gender Plot">
+                </div>
+            </div>
+        </div>
+
+        <!-- Hb Plot -->
+        <div class="col-lg-6">
+            <div class="card glass-card border-0 h-100 shadow-lg animate__animated animate__fadeInUp" style="animation-delay: 0.2s;">
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <h5 class="font-weight-bold text-dark mb-0"><i class="fas fa-vial me-2" style="color: #ef4444;"></i>Hemoglobin Density</h5>
+                    <small class="text-muted">Distribution frequency of Hb levels in dataset</small>
+                </div>
+                <div class="card-body text-center p-4">
+                    <img src="data:image/png;base64,{{ charts.hb_plot }}" class="img-fluid rounded-lg shadow-sm" alt="Hb Plot">
+                </div>
+            </div>
+        </div>
+
+        <!-- Correlation Plot -->
+        <div class="col-lg-6">
+            <div class="card glass-card border-0 h-100 shadow-lg animate__animated animate__fadeInUp" style="animation-delay: 0.3s;">
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <h5 class="font-weight-bold text-dark mb-0"><i class="fas fa-network-wired me-2" style="color: #6366f1;"></i>Feature Correlation</h5>
+                    <small class="text-muted">Heatmap showing relationships between attributes</small>
+                </div>
+                <div class="card-body text-center p-4">
+                    <img src="data:image/png;base64,{{ charts.corr_plot }}" class="img-fluid rounded-lg shadow-sm" alt="Correlation Plot">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .rounded-lg { border-radius: 15px; }
+    .glass-card { transition: transform 0.3s ease; }
+    .glass-card:hover { transform: scale(1.02); }
+</style>
+{% endblock %}

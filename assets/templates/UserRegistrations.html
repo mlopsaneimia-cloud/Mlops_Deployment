@@ -1,0 +1,332 @@
+{%extends 'base.html'%}
+{%load static%}
+{%block contents%}
+
+<style>
+    .register-wrapper {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 4rem 0;
+    }
+
+    .register-container {
+        max-width: 850px;
+        width: 100%;
+        padding: 0 1.5rem;
+    }
+
+    .register-card {
+        background: white;
+        border-radius: 25px;
+        padding: 4rem;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
+        animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes slideUp {
+        from { opacity: 0; transform: translateY(40px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .register-header {
+        text-align: center;
+        margin-bottom: 3.5rem;
+    }
+
+    .register-icon {
+        width: 90px;
+        height: 90px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1.5rem;
+        box-shadow: 0 15px 30px rgba(102, 126, 234, 0.3);
+        color: white;
+        font-size: 2.8rem;
+    }
+
+    .register-header h1 {
+        font-family: 'Poppins', sans-serif;
+        font-size: 2.4rem;
+        font-weight: 800;
+        color: #1e293b;
+        letter-spacing: -0.5px;
+    }
+
+    /* Neat Box Section Container */
+    .neat-section {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+        position: relative;
+    }
+
+    .section-label {
+        position: absolute;
+        top: -12px;
+        left: 20px;
+        background: #667eea;
+        color: white;
+        padding: 2px 15px;
+        border-radius: 10px;
+        font-size: 0.75rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .form-label {
+        font-weight: 700;
+        color: #475569;
+        margin-bottom: 0.5rem;
+        display: block;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    /* Neat Input Box */
+    .input-box-wrapper {
+        position: relative;
+        margin-bottom: 1.5rem;
+    }
+
+    .input-box-wrapper i {
+        position: absolute;
+        left: 1rem;
+        top: 0.9rem;
+        color: #94a3b8;
+        font-size: 1rem;
+        z-index: 5;
+    }
+
+    .form-control-neat {
+        width: 100%;
+        padding: 0.75rem 1rem 0.75rem 3rem;
+        border-radius: 12px;
+        border: 1px solid #cbd5e1;
+        font-size: 0.95rem;
+        color: #1e293b;
+        background: white;
+        transition: all 0.25s ease;
+    }
+
+    .form-control-neat:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+        outline: none;
+        background: white;
+    }
+
+    .form-control-neat.is-invalid {
+        border-color: #ef4444;
+    }
+
+    .error-msg {
+        color: #ef4444;
+        font-size: 0.8rem;
+        margin-top: 0.4rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .btn-register-neat {
+        width: 100%;
+        padding: 1.1rem;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        border-radius: 15px;
+        color: white;
+        font-weight: 700;
+        font-size: 1.1rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin-top: 1rem;
+        box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-register-neat:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 15px 40px rgba(102, 126, 234, 0.5);
+    }
+
+    .login-redirect {
+        text-align: center;
+        margin-top: 2.5rem;
+        color: #64748b;
+        font-size: 0.95rem;
+    }
+
+    .login-redirect a {
+        color: #667eea;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 1.5rem;
+    }
+
+    @media (max-width: 768px) {
+        .grid-2 { grid-template-columns: 1fr; }
+        .register-card { padding: 2.5rem 1.5rem; }
+        .neat-section { padding: 1.5rem 1rem; }
+    }
+</style>
+
+<div class="register-wrapper">
+    <div class="register-container">
+        <div class="register-card">
+            <div class="register-header">
+                <div class="register-icon">
+                    <i class="fas fa-user-plus"></i>
+                </div>
+                <h1>Clinician Registration</h1>
+                <p class="text-muted">Register to access the Anaemia AI Diagnostic Hub</p>
+            </div>
+
+            {% if messages %}
+                {% for message in messages %}
+                <div class="alert alert-{% if 'success' in message.tags %}success{% else %}danger{% endif %} border-0 rounded-pill mb-4 px-4 shadow-sm">
+                    <i class="fas fa-info-circle me-2"></i> {{ message }}
+                </div>
+                {% endfor %}
+            {% endif %}
+
+            <form action="{% url 'UserRegisterActions' %}" method="POST">
+                {% csrf_token %}
+
+                <!-- Section 1: Identity -->
+                <div class="neat-section">
+                    <span class="section-label">Identity Details</span>
+                    <div class="mb-4">
+                        <label class="form-label">Full Legal Name</label>
+                        <div class="input-box-wrapper">
+                            <i class="fas fa-user"></i>
+                            <input type="text" name="name" class="form-control-neat {% if form.name.errors %}is-invalid{% endif %}" value="{{ form.name.value|default:'' }}" placeholder="As per medical license">
+                            {% if form.name.errors %}
+                                <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{ form.name.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <div class="mb-3">
+                            <label class="form-label">Email Address</label>
+                            <div class="input-box-wrapper">
+                                <i class="fas fa-envelope"></i>
+                                <input type="email" name="email" class="form-control-neat {% if form.email.errors %}is-invalid{% endif %}" value="{{ form.email.value|default:'' }}" placeholder="e.g. name@clinic.com">
+                                {% if form.email.errors %}
+                                    <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{ form.email.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Mobile Number</label>
+                            <div class="input-box-wrapper">
+                                <i class="fas fa-phone"></i>
+                                <input type="text" name="mobile" class="form-control-neat {% if form.mobile.errors %}is-invalid{% endif %}" value="{{ form.mobile.value|default:'' }}" placeholder="10-digit number">
+                                {% if form.mobile.errors %}
+                                    <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{ form.mobile.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 2: Security -->
+                <div class="neat-section">
+                    <span class="section-label">Security Credentials</span>
+                    <div class="grid-2">
+                        <div class="mb-3">
+                            <label class="form-label">Login ID</label>
+                            <div class="input-box-wrapper">
+                                <i class="fas fa-id-badge"></i>
+                                <input type="text" name="loginid" class="form-control-neat {% if form.loginid.errors %}is-invalid{% endif %}" value="{{ form.loginid.value|default:'' }}" placeholder="Unique identifier">
+                                {% if form.loginid.errors %}
+                                    <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{ form.loginid.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Secure Password</label>
+                            <div class="input-box-wrapper">
+                                <i class="fas fa-key"></i>
+                                <input type="password" name="password" class="form-control-neat {% if form.password.errors %}is-invalid{% endif %}" placeholder="••••••••">
+                                {% if form.password.errors %}
+                                    <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{ form.password.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 3: Clinical Location -->
+                <div class="neat-section">
+                    <span class="section-label">Clinical Location</span>
+                    <div class="mb-4">
+                        <label class="form-label">Street Address</label>
+                        <div class="input-box-wrapper">
+                            <i class="fas fa-map-marker-alt"></i>
+                            <input type="text" name="address" class="form-control-neat {% if form.address.errors %}is-invalid{% endif %}" value="{{ form.address.value|default:'' }}" placeholder="Clinic/Hospital address">
+                            {% if form.address.errors %}
+                                <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{ form.address.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Locality</label>
+                            <input type="text" name="locality" class="form-control-neat {% if form.locality.errors %}is-invalid{% endif %}" value="{{ form.locality.value|default:'' }}" placeholder="Area">
+                            {% if form.locality.errors %}
+                                <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{ form.locality.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">City</label>
+                            <input type="text" name="city" class="form-control-neat {% if form.city.errors %}is-invalid{% endif %}" value="{{ form.city.value|default:'' }}" placeholder="City">
+                            {% if form.city.errors %}
+                                <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{ form.city.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">State</label>
+                            <input type="text" name="state" class="form-control-neat {% if form.state.errors %}is-invalid{% endif %}" value="{{ form.state.value|default:'' }}" placeholder="State">
+                            {% if form.state.errors %}
+                                <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{ form.state.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-register-neat">
+                    <i class="fas fa-user-plus me-2"></i> Confirm Registration
+                </button>
+            </form>
+
+            <div class="login-redirect">
+                Already registered? <a href="{% url 'UserLogin' %}">Login to Portal</a>
+            </div>
+        </div>
+
+        <div class="text-center mt-4">
+            <a href="{% url 'index' %}" class="text-white-50 text-decoration-none small">
+                <i class="fas fa-arrow-left me-1"></i> Back to Main Platform
+            </a>
+        </div>
+    </div>
+</div>
+
+{%endblock%}
