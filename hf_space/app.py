@@ -6,7 +6,10 @@ import io
 import os
 import threading
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
+
+os.environ.setdefault("GRADIO_SSR_MODE", "False")
 
 import joblib
 import lime.lime_tabular
@@ -39,7 +42,14 @@ DATASET_PATH = BASE_DIR / "anemia_balanced_100000.csv"
 FEATURE_COLS = ["Gender", "Hemoglobin", "MCH", "MCHC", "MCV"]
 DISPLAY_NAMES = ["Gender", "Hb", "MCH", "MCHC", "MCV"]
 
-app = FastAPI(title="Anaemia Detection XAI API", version="1.0.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if MODEL_PATH.exists() and SCALER_PATH.exists():
+        _load_artifacts()
+    yield
+
+
+app = FastAPI(title="Anaemia Detection XAI API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -103,12 +113,6 @@ def _fig_to_base64(fig, **savefig_kwargs) -> str:
     fig.savefig(buf, format="png", **savefig_kwargs)
     plt.close(fig)
     return base64.b64encode(buf.getvalue()).decode("utf-8")
-
-
-@app.on_event("startup")
-def warmup():
-    if MODEL_PATH.exists() and SCALER_PATH.exists():
-        _load_artifacts()
 
 
 @app.get("/health")
@@ -319,6 +323,17 @@ def train():
 try:
     import gradio as gr
 
+    try:
+        import spaces
+    except ImportError:
+        class _DummySpaces:
+            @staticmethod
+            def GPU(fn):
+                return fn
+
+        spaces = _DummySpaces()
+
+    @spaces.GPU
     def _gradio_predict(gender_label, hb, mch, mchc, mcv):
         gender = 1.0 if gender_label == "Male" else 0.0
         out = _run_prediction(
@@ -339,7 +354,7 @@ try:
         title="Anaemia Detection XAI API",
         description="Inference & Explainable AI (SHAP/LIME) backend for the Django clinical portal.",
     )
-    app = gr.mount_gradio_app(app, demo, path="/")
+    app = gr.mount_gradio_app(app, demo, path="/", ssr_mode=False)
 except ImportError:
     @app.get("/")
     def root():
