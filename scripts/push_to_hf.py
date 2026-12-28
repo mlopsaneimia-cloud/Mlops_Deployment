@@ -1,4 +1,4 @@
-"""Upload the FastAPI inference app, model artifacts, and dataset to Hugging Face Spaces."""
+"""Upload the FastAPI + Gradio inference app, model artifacts, and dataset to Hugging Face Spaces."""
 
 import argparse
 import os
@@ -11,9 +11,9 @@ load_dotenv(BASE_DIR / ".env")
 
 SPACE_FILES = (
     (BASE_DIR / "hf_space" / "README.md", "README.md"),
-    (BASE_DIR / "hf_space" / "Dockerfile", "Dockerfile"),
     (BASE_DIR / "hf_space" / "requirements.txt", "requirements.txt"),
     (BASE_DIR / "hf_space" / "app.py", "app.py"),
+    (BASE_DIR / "hf_space" / "background_200.csv", "background_200.csv"),
     (BASE_DIR / "media" / "anemia_model.pkl", "anemia_model.pkl"),
     (BASE_DIR / "media" / "anemia_scaler.pkl", "anemia_scaler.pkl"),
     (BASE_DIR / "media" / "anemia_balanced_100000.csv", "anemia_balanced_100000.csv"),
@@ -21,11 +21,11 @@ SPACE_FILES = (
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Push FastAPI Space and model artifacts to Hugging Face Hub.")
+    parser = argparse.ArgumentParser(description="Push Space app and model artifacts to Hugging Face Hub.")
     parser.add_argument(
         "--repo-id",
-        default=os.environ.get("HF_REPO_ID", "Anei123/MLOPS_BEST_MODEL_ANIEMIA"),
-        help="Target Hugging Face Space repository ID, e.g. Anei123/MLOPS_BEST_MODEL_ANIEMIA",
+        default=os.environ.get("HF_REPO_ID", "Akhya/anemia_prediction"),
+        help="Target Hugging Face Space repository ID, e.g. Akhya/anemia_prediction",
     )
     parser.add_argument(
         "--token",
@@ -53,7 +53,7 @@ def main():
         api.create_repo(
             repo_id=args.repo_id,
             repo_type="space",
-            space_sdk="docker",
+            space_sdk="gradio",
             private=args.private,
             exist_ok=True,
         )

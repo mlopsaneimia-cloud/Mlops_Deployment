@@ -1,7 +1,9 @@
-"""FastAPI inference, XAI (SHAP/LIME), analytics, and training API for Hugging Face Spaces."""
+"""FastAPI + Gradio inference, XAI (SHAP/LIME), analytics, and training Space."""
 
 import base64
+import gc
 import io
+import os
 import threading
 import time
 from pathlib import Path
@@ -16,6 +18,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 import shap
+import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -30,6 +33,7 @@ from xgboost import XGBClassifier
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "anemia_model.pkl"
 SCALER_PATH = BASE_DIR / "anemia_scaler.pkl"
+BG_PATH = BASE_DIR / "background_200.csv"
 DATASET_PATH = BASE_DIR / "anemia_balanced_100000.csv"
 
 FEATURE_COLS = ["Gender", "Hemoglobin", "MCH", "MCHC", "MCV"]
@@ -49,7 +53,6 @@ _state_lock = threading.Lock()
 _state = {
     "model": None,
     "scaler": None,
-    "df_clean": None,
     "lime_bg_scaled": None,
     "shap_bg_scaled": None,
     "analytics_charts": None,
@@ -65,7 +68,7 @@ class PredictRequest(BaseModel):
 
 
 def _load_artifacts():
-    """Load model, scaler, and background dataset samples once into memory."""
+    """Load model, scaler, and 200-row XAI background sample once into memory."""
     with _state_lock:
         if _state["model"] is None:
             if not MODEL_PATH.exists() or not SCALER_PATH.exists():
@@ -73,18 +76,23 @@ def _load_artifacts():
             _state["model"] = joblib.load(MODEL_PATH)
             _state["scaler"] = joblib.load(SCALER_PATH)
 
-        if _state["df_clean"] is None and DATASET_PATH.exists():
-            df_clean = pd.read_csv(DATASET_PATH).dropna()
-            _state["df_clean"] = df_clean
-            df_bg = df_clean.sample(min(200, len(df_clean)), random_state=42)
-            bg_scaled = _state["scaler"].transform(df_bg[FEATURE_COLS])
-            _state["lime_bg_scaled"] = bg_scaled
-            _state["shap_bg_scaled"] = bg_scaled[:15]
+        if _state["lime_bg_scaled"] is None:
+            if BG_PATH.exists():
+                df_bg = pd.read_csv(BG_PATH).dropna()
+            elif DATASET_PATH.exists():
+                df_clean = pd.read_csv(DATASET_PATH).dropna()
+                df_bg = df_clean.sample(min(200, len(df_clean)), random_state=42)
+            else:
+                df_bg = None
+
+            if df_bg is not None and not df_bg.empty:
+                bg_scaled = _state["scaler"].transform(df_bg[FEATURE_COLS])
+                _state["lime_bg_scaled"] = bg_scaled
+                _state["shap_bg_scaled"] = bg_scaled[:15]
 
     return (
         _state["model"],
         _state["scaler"],
-        _state["df_clean"],
         _state["lime_bg_scaled"],
         _state["shap_bg_scaled"],
     )
@@ -103,7 +111,6 @@ def warmup():
         _load_artifacts()
 
 
-@app.get("/")
 @app.get("/health")
 def health():
     return {
@@ -113,12 +120,8 @@ def health():
     }
 
 
-@app.post("/predict")
-def predict(payload: PredictRequest):
-    try:
-        model, scaler, _, lime_bg_scaled, shap_bg_scaled = _load_artifacts()
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+def _run_prediction(payload: PredictRequest) -> dict:
+    model, scaler, lime_bg_scaled, shap_bg_scaled = _load_artifacts()
 
     inputs = {
         "Gender": payload.Gender,
@@ -198,17 +201,28 @@ def predict(payload: PredictRequest):
     }
 
 
+@app.post("/predict")
+def predict(payload: PredictRequest):
+    try:
+        return _run_prediction(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
 @app.get("/analytics")
 def analytics():
-    _, _, df, _, _ = _load_artifacts()
-    if df is None:
-        raise HTTPException(status_code=404, detail="Dataset not found in Space.")
-
     if _state["analytics_charts"] is not None:
         return {"charts": _state["analytics_charts"]}
 
+    if not DATASET_PATH.exists():
+        raise HTTPException(status_code=404, detail="Dataset not found in Space.")
+
+    df = pd.read_csv(DATASET_PATH).dropna()
     charts = {}
     with _plot_lock:
+        if _state["analytics_charts"] is not None:
+            return {"charts": _state["analytics_charts"]}
+
         fig = plt.figure(figsize=(6, 4))
         sns.countplot(x="Anemia", data=df, palette="viridis")
         plt.title("Anaemia vs Non-Anaemia Distribution")
@@ -229,16 +243,19 @@ def analytics():
         plt.title("Feature Correlation Heatmap")
         charts["corr_plot"] = _fig_to_base64(fig)
 
-    _state["analytics_charts"] = charts
-    return {"charts": charts}
+        _state["analytics_charts"] = charts
+
+    del df
+    gc.collect()
+    return {"charts": _state["analytics_charts"]}
 
 
 @app.post("/train")
 def train():
-    _, _, data, _, _ = _load_artifacts()
-    if data is None:
+    if not DATASET_PATH.exists():
         raise HTTPException(status_code=404, detail="Dataset not found in Space.")
 
+    data = pd.read_csv(DATASET_PATH).dropna()
     y = data["Anemia"]
     X = data.drop("Anemia", axis=1)
 
@@ -289,8 +306,45 @@ def train():
     }
     results.append(hybrid_res)
 
+    del data, X, y, X_train, X_test, X_train_scaled, X_test_scaled
+    gc.collect()
+
     return {
         "results": results,
         "hybrid_accuracy": hybrid_res["accuracy"],
         "message": "Hybrid Model benchmark completed on Hugging Face Space",
     }
+
+
+try:
+    import gradio as gr
+
+    def _gradio_predict(gender_label, hb, mch, mchc, mcv):
+        gender = 1.0 if gender_label == "Male" else 0.0
+        out = _run_prediction(
+            PredictRequest(Gender=gender, Hemoglobin=hb, MCH=mch, MCHC=mchc, MCV=mcv)
+        )
+        return f"{out['result']} ({out['confidence']}% | {out['risk_level']})"
+
+    demo = gr.Interface(
+        fn=_gradio_predict,
+        inputs=[
+            gr.Radio(["Female", "Male"], value="Female", label="Biological Gender"),
+            gr.Number(value=10.5, label="Hemoglobin (g/dL)"),
+            gr.Number(value=24.0, label="MCH (pg)"),
+            gr.Number(value=30.0, label="MCHC (g/dL)"),
+            gr.Number(value=78.0, label="MCV (fL)"),
+        ],
+        outputs=gr.Textbox(label="Prediction"),
+        title="Anaemia Detection XAI API",
+        description="Inference & Explainable AI (SHAP/LIME) backend for the Django clinical portal.",
+    )
+    app = gr.mount_gradio_app(app, demo, path="/")
+except ImportError:
+    @app.get("/")
+    def root():
+        return health()
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 7860)))
