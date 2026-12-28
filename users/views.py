@@ -4,9 +4,9 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth.hashers import check_password
+from django.contrib.auth.hashers import check_password, identify_hasher, make_password
 from django.http import JsonResponse
-from django.shortcuts import HttpResponse, render
+from django.shortcuts import HttpResponse, redirect, render
 from django.views.decorators.http import require_POST
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
@@ -34,19 +34,32 @@ def UserRegisterActions(request):
     return render(request, "UserRegistrations.html", {"form": form})
 
 
+def _verify_and_upgrade_password(user, raw_password):
+    """Verify hashed password, or upgrade legacy plaintext passwords saved prior to hashing fix."""
+    try:
+        identify_hasher(user.password)
+        return check_password(raw_password, user.password)
+    except ValueError:
+        if user.password == raw_password:
+            user.password = make_password(raw_password)
+            user.save(update_fields=["password"])
+            return True
+        return False
+
+
 def UserLoginCheck(request):
     if request.method == "POST":
         loginid = request.POST.get("loginid")
         pswd = request.POST.get("pswd")
         try:
             check = UserRegistrationModel.objects.get(loginid=loginid)
-            if check_password(pswd, check.password):
+            if _verify_and_upgrade_password(check, pswd):
                 if check.status == "activated":
                     request.session["id"] = check.id
                     request.session["loggeduser"] = check.name
                     request.session["loginid"] = loginid
                     request.session["email"] = check.email
-                    return render(request, "users/UserHomePage.html", {})
+                    return redirect("UserHome")
                 elif check.status == "blocked":
                     messages.error(request, "Your account has been BLOCKED by the administrator.")
                 elif check.status == "deactivated":
@@ -56,8 +69,8 @@ def UserLoginCheck(request):
                 return render(request, "UserLogin.html")
             else:
                 messages.error(request, "Invalid Login ID or Password")
-        except Exception:
-            messages.success(request, "Invalid Login id and password")
+        except UserRegistrationModel.DoesNotExist:
+            messages.error(request, "Invalid Login ID or Password")
     return render(request, "UserLogin.html", {})
 
 

@@ -1,5 +1,6 @@
 import re
 from django import forms
+from django.contrib.auth.hashers import make_password
 from django.core.validators import RegexValidator
 from django.core.exceptions import ValidationError
 from .models import UserRegistrationModel
@@ -82,3 +83,10 @@ class UserRegistrationForm(forms.ModelForm):
         if not re.search(r'[!@#$%^&*(),.?":{}|<>]', password):
             raise ValidationError("Password must contain at least one special character.")
         return password
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.password = make_password(self.cleaned_data["password"])
+        if commit:
+            user.save()
+        return user

@@ -105,3 +105,55 @@ class SavePredictionAndReportTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.json().get("history_id"))
         self.assertEqual(PredictionHistoryModel.objects.count(), 0)
+
+
+class UserAuthFlowTests(TestCase):
+    def test_registration_hashes_password_and_activated_user_logs_in(self):
+        resp = self.client.post(
+            reverse("UserRegisterActions"),
+            {
+                "name": "Alice Smith",
+                "loginid": "alice_01",
+                "password": "Password1!",
+                "mobile": "9876543210",
+                "email": "alice@example.com",
+                "locality": "Downtown",
+                "address": "123 Main Street",
+                "city": "Metropolis",
+                "state": "State",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        user = UserRegistrationModel.objects.get(loginid="alice_01")
+        self.assertNotEqual(user.password, "Password1!")
+        self.assertTrue(user.password.startswith("pbkdf2_"))
+
+        user.status = "activated"
+        user.save()
+
+        login_resp = self.client.post(
+            reverse("UserLoginCheck"),
+            {"loginid": "alice_01", "pswd": "Password1!"},
+        )
+        self.assertRedirects(login_resp, reverse("UserHome"))
+
+    def test_legacy_plaintext_user_upgrades_and_logs_in(self):
+        user = UserRegistrationModel.objects.create(
+            name="Legacy User",
+            loginid="legacy_01",
+            password="Password1!",
+            mobile="9876543211",
+            email="legacy@example.com",
+            locality="Downtown",
+            address="123 Main Street",
+            city="Metropolis",
+            state="State",
+            status="activated",
+        )
+        login_resp = self.client.post(
+            reverse("UserLoginCheck"),
+            {"loginid": "legacy_01", "pswd": "Password1!"},
+        )
+        self.assertRedirects(login_resp, reverse("UserHome"))
+        user.refresh_from_db()
+        self.assertTrue(user.password.startswith("pbkdf2_"))
