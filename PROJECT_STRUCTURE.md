@@ -47,15 +47,17 @@ Anaemia_Detection_with_Explainable_AI/
 │   ├── apps.py                                    # App config
 │   ├── forms.py                                   # UserRegistrationForm (validators + PBKDF2 password hashing)
 │   ├── model_registry.py                          # Optional local/HF artifact helper (lazy joblib/hf_hub_download)
-│   ├── models.py                                  # UserRegistrationModel & PredictionHistoryModel
-│   ├── tests.py                                   # Route, auth/password-hashing, /save_prediction/, and PDF tests
-│   ├── views.py                                   # Auth, prediction/training/analytics views, /save_prediction/, PDF report
+│   ├── models.py                                  # UserRegistrationModel, PredictionHistoryModel & InferenceLog
+│   ├── monitoring.py                              # Pure-Python model performance, latency & PSI drift engine
+│   ├── tests.py                                   # Route, auth/password-hashing, /save_prediction/, monitoring & PDF tests
+│   ├── views.py                                   # Auth, prediction/training/analytics/monitoring views & PDF report
 │   └── migrations/
 │       ├── __init__.py
 │       ├── 0001_initial.py                        # Initial UserRegistrationModel migration
 │       ├── 0002_predictionhistorymodel.py         # PredictionHistoryModel migration
 │       ├── 0003_alter_predictionhistorymodel_result_and_more.py
-│       └── 0004_predictionhistorymodel_model_version.py
+│       ├── 0004_predictionhistorymodel_model_version.py
+│       └── 0005_inferencelog.py
 │
 ├── hf_space/                                      # Hugging Face Gradio + FastAPI ML/XAI inference Space
 │   ├── README.md                                  # Hugging Face Space metadata (sdk: gradio, python_version: 3.12)
@@ -91,6 +93,7 @@ Anaemia_Detection_with_Explainable_AI/
 │   └── templates/                                 # Django HTML templates
 │       ├── base.html                              # Public layout base template
 │       ├── index.html                             # Landing page
+│       ├── monitoring.html                        # Model performance, metrics & PSI drift dashboard (/monitoring/)
 │       ├── pipeline.html                          # Live MLOps pipeline status page (/pipeline/)
 │       ├── AdminLogin.html                        # Admin login page
 │       ├── UserLogin.html                         # User login page

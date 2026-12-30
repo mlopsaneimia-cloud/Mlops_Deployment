@@ -34,3 +34,22 @@ class PredictionHistoryModel(models.Model):
 
     def __str__(self):
         return f"{self.user.name} - {self.result} - {self.created_at}"
+
+
+class InferenceLog(models.Model):
+    """Stores every live inference (authenticated or guest) for performance and drift monitoring."""
+
+    gender = models.FloatField()
+    hemoglobin = models.FloatField()
+    mch = models.FloatField()
+    mchc = models.FloatField()
+    mcv = models.FloatField()
+    result = models.CharField(max_length=50)
+    confidence = models.FloatField()
+    risk_level = models.CharField(max_length=20)
+    model_version = models.CharField(max_length=32, default="v1.0.0")
+    latency_ms = models.FloatField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.model_version} - {self.result} ({self.confidence}%)"

@@ -50,13 +50,22 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install ML dependencies
+      - name: Install ML & MLflow dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install numpy pandas scikit-learn==1.6.1 xgboost-cpu==3.1.2 joblib
+          pip install numpy pandas scikit-learn==1.6.1 xgboost-cpu==3.1.2 joblib mlflow
 
-      - name: Train sample & enforce F1 >= 0.90 quality gate
-        run: python train.py --sample 5000 --min-f1 0.90 --output-dir /tmp/ci_artifacts --no-sync-hf-metadata
+      - name: Validate data, train sample, log to MLflow & enforce F1 >= 0.90
+        run: python train.py --sample 5000 --min-f1 0.90 --output-dir /tmp/ci_artifacts --no-sync-hf-metadata --require-mlflow
+
+      - name: Upload MLflow run & model metrics artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-ci-run
+          path: |
+            mlruns/
+            /tmp/ci_artifacts/metadata.json
+          retention-days: 14
 
   deploy-huggingface:
     needs: [ django-tests, ml-quality-gate ]

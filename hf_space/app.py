@@ -5,6 +5,7 @@ import gc
 import io
 import json
 import os
+import tempfile
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -68,6 +69,7 @@ _state = {
     "lime_bg_scaled": None,
     "shap_bg_scaled": None,
     "analytics_charts": None,
+    "evidently_ref_df": None,
 }
 
 
@@ -77,6 +79,20 @@ class PredictRequest(BaseModel):
     MCH: float
     MCHC: float
     MCV: float
+
+
+class DriftRow(BaseModel):
+    Gender: float
+    Hemoglobin: float
+    MCH: float
+    MCHC: float
+    MCV: float
+    prediction: int
+    confidence: float
+
+
+class DriftReportRequest(BaseModel):
+    rows: list[DriftRow]
 
 
 def _load_artifacts():
@@ -141,6 +157,7 @@ def health():
 
 
 def _run_prediction(payload: PredictRequest) -> dict:
+    t0 = time.perf_counter()
     model, scaler, lime_bg_scaled, shap_bg_scaled = _load_artifacts()
 
     inputs = {
@@ -213,11 +230,13 @@ def _run_prediction(payload: PredictRequest) -> dict:
         xai["lime_error"] = "Dataset background unavailable in Space."
 
     meta = _load_metadata()
+    latency_ms = round((time.perf_counter() - t0) * 1000, 2)
     return {
         "result": result,
         "confidence": confidence,
         "risk_level": risk_level,
         "model_version": meta.get("version", "v1.0.0"),
+        "latency_ms": latency_ms,
         "inputs": inputs,
         "xai": xai,
     }
@@ -335,6 +354,103 @@ def train():
         "results": results,
         "hybrid_accuracy": hybrid_res["accuracy"],
         "message": "Hybrid Model benchmark completed on Hugging Face Space",
+    }
+
+
+def _get_evidently_reference_df() -> pd.DataFrame:
+    if _state["evidently_ref_df"] is not None:
+        return _state["evidently_ref_df"]
+
+    model, scaler, _, _ = _load_artifacts()
+    if BG_PATH.exists():
+        ref_df = pd.read_csv(BG_PATH).dropna()[FEATURE_COLS].copy()
+    elif DATASET_PATH.exists():
+        full_df = pd.read_csv(DATASET_PATH).dropna()
+        ref_df = full_df.sample(min(200, len(full_df)), random_state=42)[FEATURE_COLS].copy()
+    else:
+        raise HTTPException(status_code=404, detail="Reference dataset unavailable in Space.")
+
+    scaled = scaler.transform(ref_df[FEATURE_COLS])
+    preds = model.predict(scaled)
+    probs = model.predict_proba(scaled)
+    ref_df["prediction"] = [int(p) for p in preds]
+    ref_df["confidence"] = [round(float(np.max(pr)) * 100, 2) for pr in probs]
+    _state["evidently_ref_df"] = ref_df
+    return ref_df
+
+
+@app.post("/drift_report")
+def drift_report(payload: DriftReportRequest):
+    if len(payload.rows) < 2:
+        raise HTTPException(
+            status_code=400,
+            detail="At least 2 live predictions are required to run an Evidently AI drift report.",
+        )
+
+    try:
+        from evidently.metric_preset import DataDriftPreset
+        from evidently.report import Report
+    except ImportError:
+        try:
+            from evidently import Report
+            from evidently.presets import DataDriftPreset
+        except ImportError as exc:
+            raise HTTPException(
+                status_code=501, detail="Evidently AI is not installed in this Space."
+            ) from exc
+
+    ref_df = _get_evidently_reference_df()
+    cur_df = pd.DataFrame([row.model_dump() for row in payload.rows])
+    cols = FEATURE_COLS + ["prediction", "confidence"]
+    cur_df = cur_df[cols]
+
+    report = Report(metrics=[DataDriftPreset()])
+    snapshot = report.run(reference_data=ref_df[cols], current_data=cur_df)
+    target = snapshot if snapshot is not None else report
+
+    report_dict = target.as_dict() if hasattr(target, "as_dict") else target.dict()
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as tmp:
+            tmp_path = tmp.name
+        target.save_html(tmp_path)
+        report_html = Path(tmp_path).read_text(encoding="utf-8")
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+    dataset_drift = False
+    share_drifted = 0.0
+    n_drifted = 0
+    n_cols = len(cols)
+    columns_summary = []
+
+    for metric in report_dict.get("metrics", []):
+        res = metric.get("result", {})
+        if "dataset_drift" in res:
+            dataset_drift = bool(res.get("dataset_drift", False))
+            share_drifted = round(float(res.get("share_of_drifted_columns", 0.0)), 4)
+            n_drifted = int(res.get("number_of_drifted_columns", 0))
+            n_cols = int(res.get("number_of_columns", n_cols))
+        if "drift_by_columns" in res:
+            for col_name, col_info in res["drift_by_columns"].items():
+                columns_summary.append(
+                    {
+                        "column": col_name,
+                        "stattest_name": col_info.get("stattest_name"),
+                        "drift_score": round(float(col_info.get("drift_score", 0.0)), 6),
+                        "drift_detected": bool(col_info.get("drift_detected", False)),
+                    }
+                )
+
+    return {
+        "dataset_drift": dataset_drift,
+        "share_of_drifted_columns": share_drifted,
+        "number_of_drifted_columns": n_drifted,
+        "number_of_columns": n_cols,
+        "sample_size": len(cur_df),
+        "columns": columns_summary,
+        "report_html": report_html,
     }
 
 

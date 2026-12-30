@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from users.model_registry import ensure_model_artifacts
-from users.models import PredictionHistoryModel, UserRegistrationModel
+from users.models import InferenceLog, PredictionHistoryModel, UserRegistrationModel
 
 
 class CoreRoutesTests(TestCase):
@@ -162,3 +162,50 @@ class UserAuthFlowTests(TestCase):
         self.assertRedirects(login_resp, reverse("UserHome"))
         user.refresh_from_db()
         self.assertTrue(user.password.startswith("pbkdf2_"))
+
+
+class MonitoringTests(TestCase):
+    def test_monitoring_dashboard_and_api_render(self):
+        with override_settings(HF_API_URL="https://example-space.hf.space"):
+            html_resp = self.client.get(reverse("monitoring"))
+            self.assertEqual(html_resp.status_code, 200)
+            html = html_resp.content.decode("utf-8")
+            self.assertIn("Model Monitoring", html)
+            self.assertIn("Evidently AI Drift Report", html)
+            self.assertIn("https://example-space.hf.space", html)
+
+        api_resp = self.client.get(reverse("monitoring_api"))
+        self.assertEqual(api_resp.status_code, 200)
+        data = api_resp.json()
+        self.assertEqual(data["model"]["version"], "v1.0.0")
+        self.assertEqual(data["drift"]["overall_status"], "Insufficient Data")
+
+    def test_monitoring_tracks_latency_and_detects_drift(self):
+        for _ in range(6):
+            self.client.post(
+                reverse("save_prediction"),
+                data=json.dumps(
+                    {
+                        "inputs": {
+                            "Gender": 0.0,
+                            "Hemoglobin": 6.2,
+                            "MCH": 14.5,
+                            "MCHC": 25.0,
+                            "MCV": 63.0,
+                        },
+                        "result": "Anaemia Detected",
+                        "confidence": 99.0,
+                        "risk_level": "High Risk",
+                        "model_version": "v1.0.0",
+                        "latency_ms": 145.5,
+                    }
+                ),
+                content_type="application/json",
+            )
+
+        self.assertEqual(InferenceLog.objects.count(), 6)
+        data = self.client.get(reverse("monitoring_api")).json()
+        self.assertEqual(data["traffic"]["total_predictions"], 6)
+        self.assertEqual(data["traffic"]["avg_latency_ms"], 145.5)
+        self.assertEqual(data["drift"]["overall_status"], "Significant Drift")
+        self.assertGreaterEqual(data["drift"]["max_psi"], 0.25)

@@ -14,7 +14,8 @@ from reportlab.lib.units import inch
 from reportlab.pdfgen import canvas
 
 from .forms import UserRegistrationForm
-from .models import PredictionHistoryModel, UserRegistrationModel
+from .models import InferenceLog, PredictionHistoryModel, UserRegistrationModel
+from .monitoring import compute_monitoring_report
 
 logger = logging.getLogger("users")
 
@@ -96,6 +97,8 @@ def save_prediction(request):
         confidence = float(payload["confidence"])
         risk_level = str(payload["risk_level"])
         model_version = str(payload.get("model_version") or "v1.0.0")[:32]
+        raw_latency = payload.get("latency_ms")
+        latency_ms = float(raw_latency) if raw_latency is not None else None
 
         gender = float(inputs["Gender"])
         hemoglobin = float(inputs["Hemoglobin"])
@@ -104,6 +107,19 @@ def save_prediction(request):
         mcv = float(inputs["MCV"])
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         return JsonResponse({"error": f"Invalid prediction payload: {exc}"}, status=400)
+
+    InferenceLog.objects.create(
+        gender=gender,
+        hemoglobin=hemoglobin,
+        mch=mch,
+        mchc=mchc,
+        mcv=mcv,
+        result=result,
+        confidence=confidence,
+        risk_level=risk_level,
+        model_version=model_version,
+        latency_ms=latency_ms,
+    )
 
     history_id = None
     user_id = request.session.get("id")
@@ -138,6 +154,23 @@ def prediction_history(request):
 
 def visual_analytics(request):
     return render(request, "users/analytics.html", {"hf_api_url": settings.HF_API_URL})
+
+
+def monitoring_dashboard(request):
+    report = compute_monitoring_report()
+    return render(
+        request,
+        "monitoring.html",
+        {
+            "report": report,
+            "hf_api_url": settings.HF_API_URL,
+            "live_rows": report.get("live_rows", []),
+        },
+    )
+
+
+def monitoring_api(request):
+    return JsonResponse(compute_monitoring_report())
 
 
 def download_report(request, history_id):

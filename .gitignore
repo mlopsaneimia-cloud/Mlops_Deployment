@@ -29,6 +29,10 @@ logs/
 media/*.pkl
 media/*.joblib
 
+# Local MLflow tracking store
+mlruns/
+mlflow.db
+
 # IDE / OS
 .vscode/
 .idea/

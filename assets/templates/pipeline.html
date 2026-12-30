@@ -34,6 +34,7 @@
     <li id="ci"><h2>Automated tests</h2><p>GitHub Actions checks the web app and ML quality gate on each change to main.<span class="live">Checking…</span></p></li>
     <li><h2>Deployment</h2><p>The web app runs on PythonAnywhere and the model API on Hugging Face.</p></li>
     <li id="api"><h2>Prediction service</h2><p>Returns a result with SHAP and LIME explanations.<span class="live">Checking…</span></p></li>
+    <li id="monitoring"><h2>Model monitoring &amp; drift</h2><p>Tracks live latency, confidence, and feature PSI drift. <a href="/monitoring/">Open dashboard</a><span class="live">Checking…</span></p></li>
   </ol>
 
   <p><a href="/">Back to home</a></p>
@@ -91,6 +92,16 @@ getJSON(`https://api.github.com/repos/${repo}/actions/workflows/ci_cd.yml/runs?b
     show("ci", state, `${label} on ${date}, commit ${run.head_sha.slice(0, 7)}.`, run.html_url);
   })
   .catch(() => show("ci", "wait", "Status unavailable"));
+
+getJSON("/monitoring/api/")
+  .then(d => {
+    const status = d.drift.overall_status;
+    const state = status === "Healthy" ? "ok" : status === "Significant Drift" ? "bad" : "wait";
+    const total = d.traffic.total_predictions;
+    const conf = d.traffic.avg_confidence !== null ? `, avg conf ${d.traffic.avg_confidence}%` : "";
+    show("monitoring", state, `${status} (${total} predictions${conf}, max PSI ${d.drift.max_psi}).`, "/monitoring/");
+  })
+  .catch(() => show("monitoring", "wait", "Monitoring unavailable"));
 </script>
 </body>
 </html>

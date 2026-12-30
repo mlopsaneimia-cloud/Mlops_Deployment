@@ -47,6 +47,8 @@ urlpatterns = [
     path("save_prediction/", usr.save_prediction, name="save_prediction"),
     path("prediction_history/", usr.prediction_history, name="prediction_history"),
     path("visual_analytics/", usr.visual_analytics, name="visual_analytics"),
+    path("monitoring/", usr.monitoring_dashboard, name="monitoring"),
+    path("monitoring/api/", usr.monitoring_api, name="monitoring_api"),
     path("download_report/<int:history_id>/", usr.download_report, name="download_report"),
 ]
 

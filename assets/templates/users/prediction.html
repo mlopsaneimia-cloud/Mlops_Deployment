@@ -232,7 +232,8 @@
                     result: data.result,
                     confidence: data.confidence,
                     risk_level: data.risk_level,
-                    model_version: data.model_version || "v1.0.0"
+                    model_version: data.model_version || "v1.0.0",
+                    latency_ms: data.latency_ms ?? null
                 })
             });
             if (saveResp.ok) {

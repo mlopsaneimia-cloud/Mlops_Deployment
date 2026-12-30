@@ -1,12 +1,14 @@
-"""Train, evaluate, version, and gate the Hybrid Anaemia Detection model."""
+"""Validate data, train, evaluate, version, and log to MLflow for the Hybrid Anaemia model."""
 
 import argparse
 import hashlib
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier, VotingClassifier
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
@@ -19,6 +21,8 @@ DEFAULT_DATASET = BASE_DIR / "media" / "anemia_balanced_100000.csv"
 DEFAULT_OUTPUT_DIR = BASE_DIR / "media"
 HF_METADATA_PATH = BASE_DIR / "hf_space" / "metadata.json"
 
+REQUIRED_COLUMNS = ("Gender", "Hemoglobin", "MCH", "MCHC", "MCV", "Anemia")
+
 
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
@@ -28,13 +32,156 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def validate_dataset(df: pd.DataFrame) -> pd.DataFrame:
+    """Enforce schema, non-null, binary label, and clinical value range checks."""
+    missing_cols = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+    if missing_cols:
+        raise ValueError(f"Dataset missing required columns: {missing_cols}")
+
+    clean_df = df[list(REQUIRED_COLUMNS)].dropna().copy()
+    if len(clean_df) < 100:
+        raise ValueError(f"Dataset too small after dropna: {len(clean_df)} rows (min 100)")
+
+    for col in REQUIRED_COLUMNS:
+        clean_df[col] = pd.to_numeric(clean_df[col], errors="raise")
+
+    invalid_gender = ~clean_df["Gender"].isin([0, 1, 0.0, 1.0])
+    if invalid_gender.any():
+        raise ValueError("Invalid Gender values found outside {0, 1}")
+
+    invalid_target = ~clean_df["Anemia"].isin([0, 1, 0.0, 1.0])
+    if invalid_target.any():
+        raise ValueError("Invalid Anemia target values found outside {0, 1}")
+
+    for col in ("Hemoglobin", "MCH", "MCHC", "MCV"):
+        if (clean_df[col] <= 0).any():
+            raise ValueError(f"Non-positive clinical values found in {col}")
+
+    return clean_df
+
+
+def compute_baseline_stats(X: pd.DataFrame, y: pd.Series) -> dict:
+    """Compute per-feature summary stats and reference histograms for drift (PSI) monitoring."""
+    features = {}
+    for col in X.columns:
+        vals = X[col].astype(float).to_numpy()
+        col_min = float(np.min(vals))
+        col_max = float(np.max(vals))
+        if col == "Gender":
+            edges = np.array([-0.5, 0.5, 1.5], dtype=float)
+        elif col_max > col_min:
+            edges = np.linspace(col_min, col_max, 11)
+        else:
+            edges = np.array([col_min - 0.5, col_min + 0.5], dtype=float)
+
+        counts, _ = np.histogram(vals, bins=edges)
+        total = max(int(counts.sum()), 1)
+        features[col] = {
+            "mean": round(float(np.mean(vals)), 6),
+            "std": round(float(np.std(vals)), 6),
+            "min": round(col_min, 6),
+            "max": round(col_max, 6),
+            "bin_edges": [round(float(e), 6) for e in edges],
+            "bin_probs": [round(float(c / total), 6) for c in counts],
+        }
+    return {
+        "positive_rate": round(float(y.mean()), 6),
+        "features": features,
+    }
+
+
+def log_to_mlflow(
+    args,
+    metadata: dict,
+    model,
+    model_path: Path,
+    scaler_path: Path,
+    metadata_path: Path,
+) -> bool:
+    """Log parameters, metrics, artifacts, and registered model version to MLflow."""
+    try:
+        import mlflow
+        import mlflow.sklearn
+    except ImportError:
+        if args.require_mlflow:
+            raise SystemExit("Error: --require-mlflow set but mlflow is not installed.")
+        print("Note: mlflow is not installed locally; skipping MLflow logging.")
+        return False
+
+    tracking_uri = os.environ.get("MLFLOW_TRACKING_URI", f"file:///{(BASE_DIR / 'mlruns').as_posix()}")
+    mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_experiment(args.experiment)
+
+    with mlflow.start_run(run_name=f"hybrid-{args.version}"):
+        mlflow.set_tags(
+            {
+                "model_version": args.version,
+                "eval_only": str(args.eval_only),
+                "dataset": metadata["dataset"],
+            }
+        )
+        mlflow.log_params(
+            {
+                "version": args.version,
+                "algorithm": "VotingClassifier(RandomForest+XGBoost)",
+                "voting": "soft",
+                "rf_n_estimators": 100,
+                "rf_random_state": 42,
+                "xgb_eval_metric": "logloss",
+                "xgb_random_state": 42,
+                "scaler": "StandardScaler",
+                "sample_size": metadata["sample_size"],
+                "test_size": metadata["test_size"],
+                "dataset_sha256": metadata["dataset_sha256"],
+            }
+        )
+        mlflow.log_metrics(
+            {
+                "accuracy": metadata["accuracy"],
+                "precision": metadata["precision"],
+                "recall": metadata["recall"],
+                "f1": metadata["f1"],
+                "baseline_positive_rate": metadata["baseline_stats"]["positive_rate"],
+            }
+        )
+        mlflow.log_artifact(str(metadata_path), artifact_path="metadata")
+        if model_path.exists():
+            mlflow.log_artifact(str(model_path), artifact_path="artifacts")
+        if scaler_path.exists():
+            mlflow.log_artifact(str(scaler_path), artifact_path="artifacts")
+
+        try:
+            mlflow.sklearn.log_model(
+                sk_model=model,
+                artifact_path="model",
+                registered_model_name=args.registered_model,
+            )
+        except Exception as exc:
+            print(f"MLflow model registry fallback (logging artifact only): {exc}")
+            mlflow.sklearn.log_model(sk_model=model, artifact_path="model")
+
+    print(f"Logged run to MLflow experiment '{args.experiment}' ({tracking_uri})")
+    return True
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Train and version the Anaemia Hybrid ML model.")
+    parser = argparse.ArgumentParser(description="Validate, train, and version the Anaemia Hybrid ML model.")
     parser.add_argument("--version", default="v1.0.0", help="Semantic model version tag, e.g. v1.0.0")
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET, help="Path to CSV dataset")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR, help="Artifact output directory")
     parser.add_argument("--sample", type=int, default=0, help="Optional stratified row cap for fast CI runs")
     parser.add_argument("--min-f1", type=float, default=0.90, help="Minimum F1 score (0..1) required to pass")
+    parser.add_argument("--experiment", default="anaemia-detection", help="MLflow experiment name")
+    parser.add_argument(
+        "--registered-model",
+        default="anaemia-hybrid-classifier",
+        help="MLflow Model Registry name",
+    )
+    parser.add_argument(
+        "--require-mlflow",
+        action="store_true",
+        help="Fail if mlflow is not installed",
+    )
     parser.add_argument(
         "--eval-only",
         action="store_true",
@@ -50,7 +197,8 @@ def main():
     if not args.dataset.exists():
         raise SystemExit(f"Dataset not found: {args.dataset}")
 
-    df = pd.read_csv(args.dataset).dropna()
+    raw_df = pd.read_csv(args.dataset)
+    df = validate_dataset(raw_df)
     if args.sample and args.sample < len(df):
         df, _ = train_test_split(df, train_size=args.sample, random_state=42, stratify=df["Anemia"])
 
@@ -101,6 +249,7 @@ def main():
         "recall": recall,
         "f1": f1,
         "model_type": "VotingClassifier(RandomForestClassifier + XGBClassifier, voting='soft')",
+        "baseline_stats": compute_baseline_stats(X, y),
     }
 
     metadata_path = args.output_dir / "metadata.json"
@@ -109,6 +258,7 @@ def main():
     if not args.no_sync_hf_metadata and HF_METADATA_PATH.parent.exists():
         HF_METADATA_PATH.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
 
+    log_to_mlflow(args, metadata, model, model_path, scaler_path, metadata_path)
     print(json.dumps(metadata, indent=2))
 
     if f1 < args.min_f1:

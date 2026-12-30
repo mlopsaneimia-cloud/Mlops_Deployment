@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Monitoring & Drift | Anaemia Detection</title>
+<style>
+  :root {
+    --bg:#f6f8fb; --card:#ffffff; --ink:#14213d; --muted:#556070; --border:#dce3ee;
+    --ok:#1b7f5a; --ok-bg:#e8f6f0; --warn:#9a6700; --warn-bg:#fef6e0;
+    --bad:#b3263a; --bad-bg:#fdebed; --info:#3b4cc0; --info-bg:#eef0fd;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 system-ui, -apple-system, sans-serif; }
+  main { max-width:980px; margin:0 auto; padding:32px 20px 64px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:12px; margin-bottom:24px; }
+  h1 { font:700 1.9rem/1.2 Georgia, serif; margin:0 0 4px; }
+  h2 { font-size:1.05rem; margin:0 0 14px; color:var(--ink); }
+  p { margin:0; color:var(--muted); }
+  .nav-links { display:flex; gap:12px; flex-wrap:wrap; }
+  .nav-links a { color:var(--info); text-decoration:none; font-weight:600; font-size:0.9rem; }
+  .nav-links a:hover { text-decoration:underline; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:14px; margin-bottom:20px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px 20px; box-shadow:0 4px 14px rgba(20,33,61,0.04); margin-bottom:20px; }
+  .kpi-label { font-size:0.78rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); font-weight:600; }
+  .kpi-value { font-size:1.65rem; font-weight:700; margin-top:4px; }
+  .kpi-sub { font-size:0.82rem; color:var(--muted); margin-top:2px; }
+  .badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:700; }
+  .badge-ok { background:var(--ok-bg); color:var(--ok); }
+  .badge-warn { background:var(--warn-bg); color:var(--warn); }
+  .badge-bad { background:var(--bad-bg); color:var(--bad); }
+  .badge-info { background:var(--info-bg); color:var(--info); }
+  .split { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; }
+  .kv { display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid #eef2f7; font-size:0.92rem; }
+  .kv:last-child { border-bottom:none; }
+  .mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:0.85rem; }
+  table { width:100%; border-collapse:collapse; font-size:0.9rem; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid #eef2f7; }
+  th { font-size:0.75rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); background:#f9fbfd; }
+  .table-wrap { overflow-x:auto; }
+  .legend { font-size:0.82rem; color:var(--muted); margin-top:12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Model Monitoring &amp; Drift</h1>
+      <p>Baseline validation metrics, live operational telemetry, and Population Stability Index (PSI) drift checks.</p>
+    </div>
+    <div class="nav-links">
+      <a href="{% url 'pipeline' %}">Pipeline</a>
+      <a href="{% url 'prediction' %}">Predict</a>
+      <a href="{% url 'monitoring_api' %}">JSON API</a>
+      <a href="{% url 'index' %}">Home</a>
+    </div>
+  </header>
+
+  <section class="grid">
+    <div class="card">
+      <div class="kpi-label">Active Model Version</div>
+      <div class="kpi-value">{{ report.model.version }}</div>
+      <div class="kpi-sub">F1: {% if report.model.f1 %}{{ report.model.f1|floatformat:4 }}{% else %}--{% endif %} | Acc: {% if report.model.accuracy %}{{ report.model.accuracy|floatformat:4 }}{% else %}--{% endif %}</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Total Predictions Served</div>
+      <div class="kpi-value">{{ report.traffic.total_predictions }}</div>
+      <div class="kpi-sub">Last 24h: {{ report.traffic.last_24h_predictions }}</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Mean Confidence / Latency</div>
+      <div class="kpi-value">{% if report.traffic.avg_confidence is not None %}{{ report.traffic.avg_confidence }}%{% else %}--{% endif %}</div>
+      <div class="kpi-sub">Avg latency: {% if report.traffic.avg_latency_ms is not None %}{{ report.traffic.avg_latency_ms }} ms (P95: {{ report.traffic.p95_latency_ms }} ms){% else %}--{% endif %}</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Overall Drift Status</div>
+      <div class="kpi-value" style="font-size:1.2rem; margin-top:8px;">
+        {% if report.drift.overall_status == "Healthy" %}
+          <span class="badge badge-ok">Healthy</span>
+        {% elif report.drift.overall_status == "Moderate Drift" %}
+          <span class="badge badge-warn">Moderate Drift</span>
+        {% elif report.drift.overall_status == "Significant Drift" %}
+          <span class="badge badge-bad">Significant Drift</span>
+        {% else %}
+          <span class="badge badge-info">{{ report.drift.overall_status }}</span>
+        {% endif %}
+      </div>
+      <div class="kpi-sub">Max PSI: {{ report.drift.max_psi }} (needs &ge; {{ report.drift.min_samples_required }} predictions)</div>
+    </div>
+  </section>
+
+  <section class="split">
+    <div class="card">
+      <h2>Training Baseline Metrics</h2>
+      <div class="kv"><span>Model Architecture</span><span class="mono">{{ report.model.model_type|default:"VotingClassifier (RF+XGB)" }}</span></div>
+      <div class="kv"><span>Trained At (UTC)</span><span class="mono">{{ report.model.trained_at|default:"--" }}</span></div>
+      <div class="kv"><span>Dataset</span><span class="mono">{{ report.model.dataset|default:"--" }}</span></div>
+      <div class="kv"><span>Dataset SHA-256</span><span class="mono">{{ report.model.dataset_sha256|slice:":16"|default:"--" }}...</span></div>
+      <div class="kv"><span>Accuracy / Precision</span><span>{{ report.model.accuracy|default:"--" }} / {{ report.model.precision|default:"--" }}</span></div>
+      <div class="kv"><span>Recall / F1 Score</span><span>{{ report.model.recall|default:"--" }} / {{ report.model.f1|default:"--" }}</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Live Prediction &amp; Output Drift</h2>
+      <div class="kv"><span>Baseline Positive Rate</span><span>{{ report.model.baseline_positive_rate }}</span></div>
+      <div class="kv"><span>Live Positive Rate</span><span>{% if report.traffic.live_positive_rate is not None %}{{ report.traffic.live_positive_rate }}{% else %}--{% endif %}</span></div>
+      <div class="kv"><span>Prediction Rate Delta</span><span>{% if report.traffic.positive_rate_delta is not None %}{{ report.traffic.positive_rate_delta }}{% else %}--{% endif %}</span></div>
+      <div class="kv"><span>Min Confidence Observed</span><span>{% if report.traffic.min_confidence is not None %}{{ report.traffic.min_confidence }}%{% else %}--{% endif %}</span></div>
+      <div class="kv"><span>Risk Distribution</span><span>High: {{ report.traffic.risk_distribution.high }} | Med: {{ report.traffic.risk_distribution.medium }} | Low: {{ report.traffic.risk_distribution.low }}</span></div>
+      <div class="kv"><span>Predictions by Version</span><span class="mono">{% for ver, cnt in report.traffic.version_counts.items %}{{ ver }}={{ cnt }}{% if not forloop.last %}, {% endif %}{% empty %}--{% endfor %}</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Feature Data Drift (Population Stability Index &amp; Z-Score Shift)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>Train Mean &plusmn; Std</th>
+            <th>Live Mean &plusmn; Std</th>
+            <th>Mean Shift (Z)</th>
+            <th>PSI</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in report.drift.features %}
+          <tr>
+            <td><strong>{{ f.feature }}</strong></td>
+            <td>{% if f.baseline_mean is not None %}{{ f.baseline_mean }} &plusmn; {{ f.baseline_std }}{% else %}--{% endif %}</td>
+            <td>{% if f.live_mean is not None %}{{ f.live_mean }} &plusmn; {{ f.live_std }}{% else %}--{% endif %}</td>
+            <td class="mono">{% if f.mean_shift_z is not None %}{{ f.mean_shift_z }}{% else %}--{% endif %}</td>
+            <td class="mono">{{ f.psi }}</td>
+            <td>
+              {% if f.status == "Healthy" %}
+                <span class="badge badge-ok">Healthy</span>
+              {% elif f.status == "Moderate Drift" %}
+                <span class="badge badge-warn">Moderate Drift</span>
+              {% elif f.status == "Significant Drift" %}
+                <span class="badge badge-bad">Significant Drift</span>
+              {% else %}
+                <span class="badge badge-info">{{ f.status }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="legend">Thresholds: PSI &lt; 0.10 (Healthy), 0.10–0.25 (Moderate Drift), &ge; 0.25 (Significant Drift — retrain recommended). Evaluated once at least {{ report.drift.min_samples_required }} live predictions are recorded.</p>
+  </section>
+
+  <section class="card">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px;">
+      <div>
+        <h2 style="margin-bottom:2px;">Evidently AI Drift Report (Feature, Model &amp; Confidence Drift)</h2>
+        <p style="font-size:0.86rem;">Runs Evidently <code>DataDriftPreset</code> on Hugging Face against the 200-row baseline.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="runEvidentlyBtn" type="button" style="background:#3b4cc0; color:#fff; border:none; padding:9px 16px; border-radius:999px; font-weight:600; cursor:pointer;">Run Evidently AI Report</button>
+        <button id="openEvidentlyTabBtn" type="button" style="display:none; background:#fff; color:#3b4cc0; border:1px solid #3b4cc0; padding:9px 14px; border-radius:999px; font-weight:600; cursor:pointer;">Open Full Report</button>
+      </div>
+    </div>
+
+    <div id="evidentlyStatus" class="legend" style="margin-top:0;">Click <strong>Run Evidently AI Report</strong> (requires at least 2 live predictions).</div>
+    <div id="evidentlySummary" style="display:none; margin-top:14px;">
+      <div id="evidentlyHeadline" style="margin-bottom:12px;"></div>
+      <div class="table-wrap" style="margin-bottom:14px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Column</th>
+              <th>Statistical Test</th>
+              <th>Drift Score / p-value</th>
+              <th>Drift Detected</th>
+            </tr>
+          </thead>
+          <tbody id="evidentlyColsBody"></tbody>
+        </table>
+      </div>
+      <iframe id="evidentlyFrame" sandbox="allow-scripts" style="width:100%; height:620px; border:1px solid var(--border); border-radius:10px; background:#fff;"></iframe>
+    </div>
+  </section>
+</main>
+
+{{ hf_api_url|json_script:"hf-api-url" }}
+{{ live_rows|json_script:"live-rows" }}
+<script>
+(function () {
+  const HF_API_URL = JSON.parse(document.getElementById("hf-api-url").textContent);
+  const LIVE_ROWS = JSON.parse(document.getElementById("live-rows").textContent);
+  const runBtn = document.getElementById("runEvidentlyBtn");
+  const openBtn = document.getElementById("openEvidentlyTabBtn");
+  const statusEl = document.getElementById("evidentlyStatus");
+  const summaryEl = document.getElementById("evidentlySummary");
+  const headlineEl = document.getElementById("evidentlyHeadline");
+  const colsBody = document.getElementById("evidentlyColsBody");
+  const frameEl = document.getElementById("evidentlyFrame");
+  let lastHtml = "";
+
+  runBtn.addEventListener("click", async function () {
+    if (LIVE_ROWS.length < 2) {
+      statusEl.textContent = "At least 2 live predictions are required before Evidently AI can compute drift (currently " + LIVE_ROWS.length + ").";
+      return;
+    }
+    runBtn.disabled = true;
+    statusEl.textContent = "Generating Evidently AI drift report on Hugging Face Space...";
+    summaryEl.style.display = "none";
+    openBtn.style.display = "none";
+
+    try {
+      const resp = await fetch(HF_API_URL + "/drift_report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rows: LIVE_ROWS })
+      });
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData.detail || "HTTP " + resp.status);
+      }
+      const data = await resp.json();
+
+      const badgeClass = data.dataset_drift ? "badge-bad" : "badge-ok";
+      const badgeLabel = data.dataset_drift ? "Dataset Drift Detected" : "No Dataset Drift";
+      headlineEl.innerHTML =
+        '<span class="badge ' + badgeClass + '">' + badgeLabel + '</span> ' +
+        '<span style="margin-left:8px; font-weight:600;">' +
+        data.number_of_drifted_columns + " / " + data.number_of_columns +
+        " columns drifted (" + (data.share_of_drifted_columns * 100).toFixed(1) + "%), n=" + data.sample_size +
+        "</span>";
+
+      colsBody.innerHTML = "";
+      (data.columns || []).forEach(function (col) {
+        const tr = document.createElement("tr");
+        const colBadge = col.drift_detected
+          ? '<span class="badge badge-bad">Drifted</span>'
+          : '<span class="badge badge-ok">OK</span>';
+        tr.innerHTML =
+          "<td><strong>" + col.column + "</strong></td>" +
+          '<td class="mono">' + (col.stattest_name || "--") + "</td>" +
+          '<td class="mono">' + col.drift_score + "</td>" +
+          "<td>" + colBadge + "</td>";
+        colsBody.appendChild(tr);
+      });
+
+      lastHtml = data.report_html || "";
+      frameEl.srcdoc = lastHtml;
+      summaryEl.style.display = "block";
+      if (lastHtml) openBtn.style.display = "inline-block";
+      statusEl.textContent = "Evidently AI report generated.";
+    } catch (err) {
+      statusEl.textContent = "Could not generate Evidently AI report (" + err.message + ").";
+    } finally {
+      runBtn.disabled = false;
+    }
+  });
+
+  openBtn.addEventListener("click", function () {
+    if (!lastHtml) return;
+    const blob = new Blob([lastHtml], { type: "text/html" });
+    window.open(URL.createObjectURL(blob), "_blank", "noopener");
+  });
+})();
+</script>
+</body>
+</html>
