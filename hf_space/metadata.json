@@ -1,0 +1,13 @@
+{
+  "version": "v1.0.0",
+  "trained_at": "2026-12-30T12:42:38Z",
+  "dataset": "anemia_balanced_100000.csv",
+  "dataset_sha256": "336f1df22fa103076406661bf913d7e5b621152f9d6f39f18e31b6fdddb816cb",
+  "sample_size": 100000,
+  "test_size": 20000,
+  "accuracy": 0.97485,
+  "precision": 0.970661,
+  "recall": 0.9793,
+  "f1": 0.974961,
+  "model_type": "VotingClassifier(RandomForestClassifier + XGBClassifier, voting='soft')"
+}

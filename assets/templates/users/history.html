@@ -21,6 +21,7 @@
                         <th class="border-0">MCH/MCHC</th>
                         <th class="border-0">Diagnosis</th>
                         <th class="border-0">Risk Level</th>
+                        <th class="border-0">Model</th>
                         <th class="border-0 text-center">Report</th>
                     </tr>
                 </thead>
@@ -47,6 +48,7 @@
                                 <span class="small font-weight-bold">{{ item.risk_level }}</span>
                             </div>
                         </td>
+                        <td><span class="badge bg-light text-dark border p-2">{{ item.model_version }}</span></td>
                         <td class="text-center">
                             <a href="{% url 'download_report' item.id %}" class="btn btn-sm btn-outline-danger rounded-circle shadow-sm" style="width: 35px; height: 35px; padding: 5px;">
                                 <i class="fas fa-file-pdf"></i>
@@ -55,7 +57,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" class="text-center py-5">
+                        <td colspan="7" class="text-center py-5">
                             <div class="text-muted">
                                 <i class="fas fa-folder-open fa-3x mb-3 opacity-20"></i>
                                 <p>No records found in your diagnosis history.</p>

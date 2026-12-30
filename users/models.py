@@ -29,6 +29,7 @@ class PredictionHistoryModel(models.Model):
     result = models.CharField(max_length=50)
     confidence = models.FloatField()
     risk_level = models.CharField(max_length=20)
+    model_version = models.CharField(max_length=32, default="v1.0.0")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

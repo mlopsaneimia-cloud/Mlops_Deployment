@@ -15,10 +15,13 @@ class CoreRoutesTests(TestCase):
                 response = self.client.get(reverse(name))
                 self.assertEqual(response.status_code, 200, f"Route {name} failed")
 
-            for name in ("prediction", "training", "visual_analytics"):
+            for name in ("prediction", "training", "visual_analytics", "pipeline"):
                 response = self.client.get(reverse(name))
                 self.assertEqual(response.status_code, 200, f"Route {name} failed")
                 self.assertIn("https://example-space.hf.space", response.content.decode("utf-8"))
+
+            pipeline_html = self.client.get(reverse("pipeline")).content.decode("utf-8")
+            self.assertIn("mlopsaneimia-cloud/Mlops_Deployment", pipeline_html)
 
     def test_health_check_endpoint(self):
         response = self.client.get(reverse("health_check"))
@@ -65,6 +68,7 @@ class SavePredictionAndReportTests(TestCase):
             "result": "Anaemia Detected",
             "confidence": 96.5,
             "risk_level": "High Risk",
+            "model_version": "v1.2.3",
         }
         response = self.client.post(
             reverse("save_prediction"),
@@ -78,6 +82,7 @@ class SavePredictionAndReportTests(TestCase):
         record = PredictionHistoryModel.objects.get(id=history_id)
         self.assertEqual(record.user_id, self.user.id)
         self.assertEqual(record.result, "Anaemia Detected")
+        self.assertEqual(record.model_version, "v1.2.3")
 
         pdf_resp = self.client.get(reverse("download_report", args=[history_id]))
         self.assertEqual(pdf_resp.status_code, 200)

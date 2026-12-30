@@ -3,6 +3,7 @@
 import base64
 import gc
 import io
+import json
 import os
 import threading
 import time
@@ -38,6 +39,7 @@ MODEL_PATH = BASE_DIR / "anemia_model.pkl"
 SCALER_PATH = BASE_DIR / "anemia_scaler.pkl"
 BG_PATH = BASE_DIR / "background_200.csv"
 DATASET_PATH = BASE_DIR / "anemia_balanced_100000.csv"
+METADATA_PATH = BASE_DIR / "metadata.json"
 
 FEATURE_COLS = ["Gender", "Hemoglobin", "MCH", "MCHC", "MCV"]
 DISPLAY_NAMES = ["Gender", "Hb", "MCH", "MCHC", "MCV"]
@@ -115,10 +117,24 @@ def _fig_to_base64(fig, **savefig_kwargs) -> str:
     return base64.b64encode(buf.getvalue()).decode("utf-8")
 
 
+def _load_metadata() -> dict:
+    if METADATA_PATH.exists():
+        try:
+            data = json.loads(METADATA_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("version"):
+                return data
+        except Exception:
+            pass
+    return {"version": "v1.0.0"}
+
+
 @app.get("/health")
 def health():
+    meta = _load_metadata()
     return {
         "status": "ok",
+        "model_version": meta.get("version", "v1.0.0"),
+        "model_metadata": meta,
         "model_ready": MODEL_PATH.exists() and SCALER_PATH.exists(),
         "dataset_ready": DATASET_PATH.exists(),
     }
@@ -196,10 +212,12 @@ def _run_prediction(payload: PredictRequest) -> dict:
     else:
         xai["lime_error"] = "Dataset background unavailable in Space."
 
+    meta = _load_metadata()
     return {
         "result": result,
         "confidence": confidence,
         "risk_level": risk_level,
+        "model_version": meta.get("version", "v1.0.0"),
         "inputs": inputs,
         "xai": xai,
     }

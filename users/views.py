@@ -95,6 +95,7 @@ def save_prediction(request):
         result = str(payload["result"])
         confidence = float(payload["confidence"])
         risk_level = str(payload["risk_level"])
+        model_version = str(payload.get("model_version") or "v1.0.0")[:32]
 
         gender = float(inputs["Gender"])
         hemoglobin = float(inputs["Hemoglobin"])
@@ -119,10 +120,11 @@ def save_prediction(request):
                 result=result,
                 confidence=confidence,
                 risk_level=risk_level,
+                model_version=model_version,
             )
             history_id = history_obj.id
 
-    logger.info("Prediction saved=%s confidence=%s%% risk=%s", result, confidence, risk_level)
+    logger.info("Prediction saved=%s confidence=%s%% risk=%s version=%s", result, confidence, risk_level, model_version)
     return JsonResponse({"history_id": history_id})
 
 
@@ -169,6 +171,7 @@ def download_report(request, history_id):
             ("MCH:", f"{item.mch} pg"),
             ("MCHC:", f"{item.mchc} g/dL"),
             ("MCV:", f"{item.mcv} fL"),
+            ("Model Version:", item.model_version),
             ("Prediction Date:", item.created_at.strftime("%Y-%m-%d %H:%M")),
         ]
         for label, val in details:

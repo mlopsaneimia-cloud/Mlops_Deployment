@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MLOps pipeline | Anaemia Detection</title>
+<style>
+  :root { --bg:#f6f8fb; --ink:#14213d; --muted:#556070; --line:#c5cede; --ok:#1b7f5a; --bad:#b3263a; --wait:#9a6700; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui, sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font:600 2rem/1.2 Georgia, serif; margin:0 0 8px; }
+  p { margin:0; color:var(--muted); }
+  ol { list-style:none; padding:0; margin:32px 0; }
+  li { position:relative; padding:0 0 28px 40px; }
+  li::before { content:""; position:absolute; left:6px; top:4px; width:12px; height:12px; border-radius:50%; border:3px solid var(--line); background:var(--bg); }
+  li:not(:last-child)::after { content:""; position:absolute; left:14px; top:24px; bottom:0; width:2px; background:var(--line); }
+  li.ok::before { border-color:var(--ok); background:var(--ok); }
+  li.bad::before { border-color:var(--bad); background:var(--bad); }
+  li.wait::before { border-color:var(--wait); }
+  h2 { font-size:1.05rem; margin:0 0 2px; }
+  .live { display:block; margin-top:4px; font-weight:600; color:var(--ink); overflow-wrap:anywhere; }
+  a { color:inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>How our model reaches you</h1>
+  <p>The steps from patient data to a live prediction.</p>
+
+  <ol>
+    <li><h2>Data</h2><p>A balanced clinical dataset of 100,000 records.</p></li>
+    <li><h2>Training</h2><p>A voting classifier that combines Random Forest and XGBoost, with scaled features.</p></li>
+    <li id="version"><h2>Model version</h2><p>The model currently serving predictions.<span class="live">Checking…</span></p></li>
+    <li id="ci"><h2>Automated tests</h2><p>GitHub Actions checks the web app and ML quality gate on each change to main.<span class="live">Checking…</span></p></li>
+    <li><h2>Deployment</h2><p>The web app runs on PythonAnywhere and the model API on Hugging Face.</p></li>
+    <li id="api"><h2>Prediction service</h2><p>Returns a result with SHAP and LIME explanations.<span class="live">Checking…</span></p></li>
+  </ol>
+
+  <p><a href="/">Back to home</a></p>
+</main>
+
+{{ hf_url|json_script:"hf-url" }}
+{{ repo|json_script:"repo" }}
+<script>
+const hf = new URL(JSON.parse(document.getElementById("hf-url").textContent)).origin;
+const repo = JSON.parse(document.getElementById("repo").textContent);
+
+function show(id, state, text, link) {
+  const li = document.getElementById(id);
+  li.className = state;
+  const out = li.querySelector(".live");
+  out.textContent = text;
+  if (link) {
+    const a = document.createElement("a");
+    a.href = link;
+    a.textContent = " View run";
+    out.append(a);
+  }
+}
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+getJSON(hf + "/health")
+  .then(d => {
+    show("api", "ok", "Online");
+    if (d.model_version) {
+      const meta = d.model_metadata || {};
+      const metrics = meta.f1 ? ` (F1: ${(meta.f1 * 100).toFixed(2)}%)` : "";
+      show("version", "ok", d.model_version + metrics);
+    } else {
+      show("version", "wait", "Version not reported yet");
+    }
+  })
+  .catch(() => {
+    show("api", "bad", "Not responding. The Space may be waking up, so reload in a minute.");
+    show("version", "wait", "Unavailable");
+  });
+
+getJSON(`https://api.github.com/repos/${repo}/actions/workflows/ci_cd.yml/runs?branch=main&per_page=1`)
+  .then(d => {
+    const run = d.workflow_runs[0];
+    if (!run) return show("ci", "wait", "No runs yet");
+    const result = run.conclusion || "running";
+    const state = result === "success" ? "ok" : result === "failure" ? "bad" : "wait";
+    const label = { success: "Passed", failure: "Failed", running: "Running" }[result] || result;
+    const date = new Date(run.updated_at).toLocaleDateString();
+    show("ci", state, `${label} on ${date}, commit ${run.head_sha.slice(0, 7)}.`, run.html_url);
+  })
+  .catch(() => show("ci", "wait", "Status unavailable"));
+</script>
+</body>
+</html>

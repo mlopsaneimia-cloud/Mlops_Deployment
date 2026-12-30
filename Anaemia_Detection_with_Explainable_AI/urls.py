@@ -26,6 +26,7 @@ urlpatterns = [
     path("index/", mainView.index, name="index"),
     path("", mainView.index, name="index"),
     path("health/", mainView.health_check, name="health_check"),
+    path("pipeline/", mainView.pipeline, name="pipeline"),
     path("AdminLogin/", mainView.AdminLogin, name="AdminLogin"),
     path("UserLogin/", mainView.UserLogin, name="UserLogin"),
     path("UserRegister/", mainView.UserRegister, name="UserRegister"),

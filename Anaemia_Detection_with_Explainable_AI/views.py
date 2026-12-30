@@ -18,6 +18,18 @@ def health_check(request):
         "model_ready": model_exists and scaler_exists,
     })
 
+
+def pipeline(request):
+    """Render the live MLOps pipeline status page."""
+    return render(
+        request,
+        "pipeline.html",
+        {
+            "hf_url": settings.HF_API_URL,
+            "repo": "mlopsaneimia-cloud/Mlops_Deployment",
+        },
+    )
+
 def AdminLogin(request):
     return render(request, 'AdminLogin.html', {})
 
