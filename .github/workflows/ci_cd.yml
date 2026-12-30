@@ -95,10 +95,10 @@ jobs:
           PA_API_TOKEN: ${{ secrets.PA_API_TOKEN }}
         run: |
           if [ -n "$PA_CONSOLE_ID" ]; then
+            CMD=$'cd ~/Mlops_Deployment && git pull origin main && workon anaemia-env && python manage.py migrate && python manage.py collectstatic --noinput\n'
             curl -fsS -X POST \
               -H "Authorization: Token ${PA_API_TOKEN}" \
-              -d "input=cd ~/Mlops_Deployment && git pull origin main && workon anaemia-env && python manage.py migrate && python manage.py collectstatic --noinput
-" \
+              --data-urlencode "input=${CMD}" \
               "https://www.pythonanywhere.com/api/v0/user/${PA_USERNAME}/consoles/${PA_CONSOLE_ID}/send_input/"
             sleep 10
           else
