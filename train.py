@@ -22,6 +22,12 @@ DEFAULT_OUTPUT_DIR = BASE_DIR / "media"
 HF_METADATA_PATH = BASE_DIR / "hf_space" / "metadata.json"
 
 REQUIRED_COLUMNS = ("Gender", "Hemoglobin", "MCH", "MCHC", "MCV", "Anemia")
+SKOPS_TRUSTED_TYPES = [
+    "sklearn.tree._tree.Tree",
+    "sklearn.utils._bunch.Bunch",
+    "xgboost.core.Booster",
+    "xgboost.sklearn.XGBClassifier",
+]
 
 
 def sha256_file(path: Path) -> str:
@@ -152,24 +158,24 @@ def log_to_mlflow(
         if scaler_path.exists():
             mlflow.log_artifact(str(scaler_path), artifact_path="artifacts")
 
+        def _do_log(reg_name):
+            kwargs = {"sk_model": model}
+            if reg_name:
+                kwargs["registered_model_name"] = reg_name
+            try:
+                mlflow.sklearn.log_model(
+                    name="model",
+                    skops_trusted_types=SKOPS_TRUSTED_TYPES,
+                    **kwargs,
+                )
+            except TypeError:
+                mlflow.sklearn.log_model(artifact_path="model", **kwargs)
+
         try:
-            mlflow.sklearn.log_model(
-                sk_model=model,
-                name="model",
-                registered_model_name=args.registered_model,
-            )
-        except TypeError:
-            mlflow.sklearn.log_model(
-                sk_model=model,
-                artifact_path="model",
-                registered_model_name=args.registered_model,
-            )
+            _do_log(args.registered_model)
         except Exception as exc:
             print(f"MLflow model registry fallback (logging artifact only): {exc}")
-            try:
-                mlflow.sklearn.log_model(sk_model=model, name="model")
-            except TypeError:
-                mlflow.sklearn.log_model(sk_model=model, artifact_path="model")
+            _do_log(None)
 
     print(f"Logged run to MLflow experiment '{args.experiment}' ({tracking_uri})")
     return True
