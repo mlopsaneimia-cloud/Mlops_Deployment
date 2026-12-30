@@ -108,7 +108,9 @@ def log_to_mlflow(
         print("Note: mlflow is not installed locally; skipping MLflow logging.")
         return False
 
-    tracking_uri = os.environ.get("MLFLOW_TRACKING_URI", f"file:///{(BASE_DIR / 'mlruns').as_posix()}")
+    tracking_uri = os.environ.get(
+        "MLFLOW_TRACKING_URI", f"sqlite:///{(BASE_DIR / 'mlflow.db').as_posix()}"
+    )
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(args.experiment)
 
@@ -153,12 +155,21 @@ def log_to_mlflow(
         try:
             mlflow.sklearn.log_model(
                 sk_model=model,
+                name="model",
+                registered_model_name=args.registered_model,
+            )
+        except TypeError:
+            mlflow.sklearn.log_model(
+                sk_model=model,
                 artifact_path="model",
                 registered_model_name=args.registered_model,
             )
         except Exception as exc:
             print(f"MLflow model registry fallback (logging artifact only): {exc}")
-            mlflow.sklearn.log_model(sk_model=model, artifact_path="model")
+            try:
+                mlflow.sklearn.log_model(sk_model=model, name="model")
+            except TypeError:
+                mlflow.sklearn.log_model(sk_model=model, artifact_path="model")
 
     print(f"Logged run to MLflow experiment '{args.experiment}' ({tracking_uri})")
     return True

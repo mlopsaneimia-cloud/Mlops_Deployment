@@ -62,8 +62,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mlflow-ci-run
+          if-no-files-found: ignore
           path: |
+            mlflow.db
             mlruns/
+            mlartifacts/
             /tmp/ci_artifacts/metadata.json
           retention-days: 14
 
