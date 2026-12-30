@@ -388,15 +388,15 @@ def drift_report(payload: DriftReportRequest):
         )
 
     try:
-        from evidently.metric_preset import DataDriftPreset
-        from evidently.report import Report
+        from evidently import Report
+        from evidently.presets import DataDriftPreset
     except ImportError:
         try:
-            from evidently import Report
-            from evidently.presets import DataDriftPreset
+            from evidently.metric_preset import DataDriftPreset
+            from evidently.report import Report
         except ImportError as exc:
             raise HTTPException(
-                status_code=501, detail="Evidently AI is not installed in this Space."
+                status_code=501, detail=f"Evidently AI unavailable in this Space: {exc}"
             ) from exc
 
     ref_df = _get_evidently_reference_df()
@@ -426,7 +426,7 @@ def drift_report(payload: DriftReportRequest):
     columns_summary = []
 
     for metric in report_dict.get("metrics", []):
-        res = metric.get("result", {})
+        res = metric.get("result") or {}
         if "dataset_drift" in res:
             dataset_drift = bool(res.get("dataset_drift", False))
             share_drifted = round(float(res.get("share_of_drifted_columns", 0.0)), 4)
@@ -442,6 +442,32 @@ def drift_report(payload: DriftReportRequest):
                         "drift_detected": bool(col_info.get("drift_detected", False)),
                     }
                 )
+
+        metric_name = str(metric.get("metric_name") or metric.get("metric_id") or "")
+        val = metric.get("value")
+        cfg = metric.get("config") or {}
+        if "DriftedColumnsCount" in metric_name and isinstance(val, dict):
+            n_drifted = int(val.get("count", 0))
+            share_drifted = round(float(val.get("share", 0.0)), 4)
+            drift_share = float(cfg.get("drift_share", 0.5))
+            dataset_drift = share_drifted >= drift_share
+        elif "ValueDrift" in metric_name and isinstance(val, (int, float)):
+            col_name = cfg.get("column") or metric_name
+            threshold = float(cfg.get("threshold", 0.05))
+            method = cfg.get("method") or "auto"
+            score = round(float(val), 6)
+            is_distance = any(
+                m in str(method).lower() for m in ("wasserstein", "psi", "jensen", "hellinger", "kl")
+            )
+            drifted = (score >= threshold) if is_distance else (score < threshold)
+            columns_summary.append(
+                {
+                    "column": col_name,
+                    "stattest_name": method,
+                    "drift_score": score,
+                    "drift_detected": drifted,
+                }
+            )
 
     return {
         "dataset_drift": dataset_drift,
